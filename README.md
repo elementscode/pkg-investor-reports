@@ -8,6 +8,369 @@ reports. The package imports no other catalog package: the app passes one
 function that returns the statements from its books and one that returns the
 headline numbers.
 
+## Integration
+
+Each block below is copied from the `saas` reference app, where the build
+type checks it.
+
+### Install
+
+```bash Terminal
+elements install @elements/investor-reports
+```
+
+The package reads a quarter's statements and headline numbers through two
+hooks, so the app also needs packages that keep them. The `saas` app
+installs `@elements/accounting-ledger` for the statements, and
+`@elements/metrics-cash` and `@elements/metrics-saas` for the numbers.
+
+### Config Keys
+
+```jsoc config.jsoc
+investorReports: {
+  path: "/b/investors",
+  investorPath: "/investors",
+  company: "SaaS",
+  capTableVisibility: "full",
+},
+```
+
+`path` is the path the app routes the founder's pages under, and
+`investorPath` is the path of the investor's home. `company` is the
+company's name, written at the top of a report. With `capTableVisibility`
+`"full"` a report shows an investor every holder of the cap table, and with
+`"ownOnly"` it shows an investor their own holding alone. Every key works in
+development with no value: `path` is `"/investor-reports"`, `investorPath`
+is `"/investors"`, `company` is `""` and `capTableVisibility` is `"full"`
+when the key is left out. Set `company` to the company's name. No key needs
+another value in production.
+
+### Setup
+
+The `configure` call goes in the app's `setup/packages.ts`, which the web
+server, the job worker and the tests all run.
+
+```ts setup/packages.ts
+import config from "#config";
+import * as auth from "@elements/auth";
+import * as investorReports from "@elements/investor-reports";
+import { SendReportPublishedJob } from "#app/jobs/send-report-published";
+import { authorizeInvestorReports } from "#app/shared/guard";
+import { reportNumbers } from "#app/shared/investors/numbers";
+import { reportStatements } from "#app/shared/investors/statements";
+import { investorUsers } from "#app/shared/investors/users";
+import { mailIsOn } from "#app/shared/mail";
+
+/* The id of the signed-in user, or null for nobody. Several packages ask. */
+function currentUserId(): string | null {
+  return auth.currentUser()?.id ?? null;
+}
+
+investorReports.configure(config.investorReports, {
+  authorize: authorizeInvestorReports,
+  numbers: reportNumbers,
+  statements: reportStatements,
+  currentUserId,
+  users: investorUsers,
+  onPublished: (data) => {
+    if (mailIsOn()) {
+      new SendReportPublishedJob(data).schedule();
+    }
+  },
+});
+```
+
+`mailIsOn` is the app's function that is false while the app writes its demo
+data, so the demo's reports send no email.
+
+### Routes
+
+The package has four pages and no router. The app routes the founder's
+three pages under the `path` key, and the investor's home and the investor's
+copy of the report page under the `investorPath` key. The report page is
+routed twice, because the founder and the investor read it in two layouts.
+
+```ts index.ts
+import investorReports from "#app/pages/investor-reports/reports";
+import investorReport from "#app/pages/investor-reports/report";
+import capTable from "#app/pages/investor-reports/cap-table";
+import investorsHome from "#app/pages/investors/home";
+import investorsReport from "#app/pages/investors/report";
+
+app.route("/investors", investorsHome);
+app.route("/investors/reports/:id", investorsReport);
+
+app.route("/b/investors/reports", investorReports);
+app.route("/b/investors/reports/:id", investorReport);
+app.route("/b/investors/cap-table", capTable);
+```
+
+Each route is a wrapper page of the app: a folder with two files. `index.ts`
+calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
+the app's layout and the package's template. The founder's reports page of
+the `saas` app is below, with the title the app's menu gives the page. The
+other pages differ in the page's name: `report` (`Report`, `ReportData`),
+`cap-table` (`CapTable`, `CapTableData`) and `investor-home`
+(`InvestorHome`, `InvestorHomeData`). `shellFor`, `Shell`, `SiteLayout`, the
+favicon and `style.css` are the app's own files.
+
+```ts app/pages/investor-reports/reports/index.ts
+import { Request, Response } from "@elements/app";
+import load from "@elements/investor-reports/pages/reports";
+import { shellFor } from "#app/shared/shell";
+import html from "./template";
+
+export default function route(req: Request, res: Response) {
+  return new html({
+    shell: shellFor(req),
+
+    // The page's title and heading are the name the sidebar gives the page.
+    data: { ...load(req, res), title: "Reports" },
+  });
+}
+```
+
+```ehtml app/pages/investor-reports/reports/template.ehtml
+import "./style.css";
+import favicon from "#app/shared/assets/favicons/favicon.svg";
+import type { ReportsData } from "@elements/investor-reports/pages/reports";
+import { Reports } from "@elements/investor-reports/pages/reports/template";
+import { Shell } from "#app/shared/site";
+import { SiteLayout } from "#app/shared/templates/site-layout";
+
+<html lang="en" class="page-investor-reports" (
+  shell: Shell = { sidebarOpen: true, userName: "" },
+  data: ReportsData,
+)>
+  <head>
+    <title>Reports</title>
+    <meta name="description" content="The quarterly reports for investors: draft, write and publish.">
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body>
+    <SiteLayout {shell} active="investor-reports">
+      <Reports {data} />
+    </SiteLayout>
+  </body>
+</html>
+```
+
+The package's `load` for the report page and the investor home allows a
+reader with the `Read` action, which the `saas` app gives to finance and to
+investors. The investor's two pages are for investors alone, so their routes
+ask for the investor role before they call `load`. `requireInvestor` and
+`currentViewer` are the app's own functions.
+
+```ts app/pages/investors/report/index.ts
+import { Request, Response } from "@elements/app";
+import load from "@elements/investor-reports/pages/report";
+import { requireInvestor } from "#app/shared/guard";
+import { currentViewer } from "#app/shared/viewer";
+import html from "./template";
+
+export default function route(req: Request, res: Response) {
+  requireInvestor();
+
+  return new html({
+    viewer: currentViewer(),
+    data: load(req, res),
+  });
+}
+```
+
+### Menu
+
+The founder's reports page and the cap table page have a menu entry each, in
+the list of the app's menu file,
+`app/shared/templates/site-layout/index.ehtml`. The report page has no
+entry, because the reports page links to each report. The investor's pages
+are not in the menu of the business application.
+
+```ts app/shared/templates/site-layout/index.ehtml
+{
+  label: "Investors",
+  pages: [
+    { page: "investor-reports", label: "Reports", href: "/b/investors/reports", icon: "share" },
+    { page: "cap-table", label: "Cap Table", href: "/b/investors/cap-table", icon: "list" },
+  ],
+},
+```
+
+### Hooks
+
+`statements` connects the package to `@elements/accounting-ledger`. It
+returns the income statement, the balance sheet and the cash flow statement
+of a quarter. `reportStatements` of the `saas` app, in
+`app/shared/investors/statements.ts`, calls the ledger's `incomeStatement`,
+`balanceSheet` and `cashFlow` functions and returns their figures as the
+package's `FinancialStatements` type. "Statements" below has the type.
+
+`numbers` connects the package to `@elements/metrics-cash` and
+`@elements/metrics-saas`. It returns the headline numbers of a quarter. The
+function below is from `app/shared/investors/numbers.ts` of the `saas` app.
+`cashByMonth` is the app's function that the cash metrics also read.
+
+```ts app/shared/investors/numbers.ts
+import { lastDayOfQuarter, monthsOfQuarter, quarterBefore } from "@elements/investor-reports/models";
+import type { Quarter, ReportNumbers } from "@elements/investor-reports/models";
+import * as metricsCash from "@elements/metrics-cash";
+import * as metricsSaas from "@elements/metrics-saas";
+import config from "#config";
+import { cashByMonth } from "#app/shared/metrics/cash";
+
+/** The day after a day. */
+function dayAfter(day: string): string {
+  return metricsCash.addDays(day, 1);
+}
+
+/** @server */
+export function reportNumbers(quarter: Quarter): ReportNumbers {
+  const today = metricsSaas.today();
+  const lastDay = lastDayOfQuarter(quarter);
+  const asOf = lastDay < today ? lastDay : today;
+  const month = asOf.slice(0, 7);
+
+  // Cash, burn and runway. A finished quarter is summed up on the day after
+  // its last day, so its last month counts as a complete month.
+  const cash = metricsCash.cashSummaryOf(cashByMonth(asOf), [], lastDay < today ? dayAfter(lastDay) : today);
+
+  // Recurring revenue, customers and churn.
+  const history = metricsSaas.loadHistory();
+  const mrrCents = metricsSaas.mrrOf(history, asOf);
+  const mrrBeforeCents = metricsSaas.mrrOf(history, lastDayOfQuarter(quarterBefore(quarter)));
+  const quarterMonths = monthsOfQuarter(quarter).filter((each) => each <= month);
+  const endedMonths = quarterMonths.filter((each) => metricsSaas.lastDayOf(each) <= asOf);
+  const churnMonths = endedMonths.length > 0 ? endedMonths : quarterMonths.slice(0, 1);
+  const churnRates = churnMonths.map((each) => metricsSaas.customerChurnRateOf(history, each, asOf));
+
+  return {
+    asOf,
+    currency: config.billing.currency,
+    cashCents: cash.cashCents,
+    netBurnCents: cash.averageBurnCents,
+    runway: metricsCash.runwayTextOf(cash.runway, config.billing.currency),
+    mrrCents,
+    mrrGrowthRate: mrrBeforeCents > 0 ? (mrrCents - mrrBeforeCents) / mrrBeforeCents : null,
+    payingCustomers: metricsSaas.payingCustomersOf(history, asOf),
+    customerChurnRate: churnRates.length > 0 ? churnRates.reduce((sum, rate) => sum + rate, 0) / churnRates.length : null,
+  };
+}
+```
+
+`authorize`, `currentUserId` and `users` connect the package to
+`@elements/auth`. `currentUserId` returns the signed-in user's id, which the
+package uses to find the holder a reader is. `users` returns the users the
+cap table page offers to link a holder to. The package passes `authorize` an
+`InvestorReportsAction` and allows the action only when the hook returns
+`true`. The three functions below are from the `saas` app. `FINANCE` and
+`INVESTOR` are the app's lists of role names, `["employee", "finance"]` and
+`["investor"]`.
+
+```ts app/shared/investors/users.ts
+import * as auth from "@elements/auth";
+import { hasEveryRole } from "@elements/auth/models";
+import type { HolderUser } from "@elements/investor-reports/models";
+import { INVESTOR } from "#app/shared/access";
+
+/** @server */
+export function investorUsers(): HolderUser[] {
+  return auth
+    .listUsers()
+    .filter((user) => hasEveryRole(user.roles, INVESTOR))
+    .map((user) => ({ id: user.id, name: user.name || user.email }));
+}
+```
+
+```ts app/shared/guard.ts
+import { ForbiddenError } from "@elements/app";
+import * as auth from "@elements/auth";
+import { hasEveryRole } from "@elements/auth/models";
+import { InvestorReportsAction } from "@elements/investor-reports/models";
+import { FINANCE, INVESTOR } from "./access";
+
+const INVESTOR_REPORTS: Record<InvestorReportsAction, string[][]> = {
+  [InvestorReportsAction.Manage]: [FINANCE],
+  [InvestorReportsAction.Read]: [FINANCE, INVESTOR],
+};
+
+/** @server */
+export function authorizeInvestorReports(action: InvestorReportsAction): boolean {
+  const user = auth.requireUser();
+  const allowed = INVESTOR_REPORTS[action].some((roles) => hasEveryRole(user.roles, roles));
+
+  if (!allowed) {
+    throw new ForbiddenError();
+  }
+
+  return true;
+}
+
+/** @server */
+export function requireInvestor(): void {
+  auth.requireRoles(INVESTOR);
+}
+```
+
+`onPublished` connects the package to `@elements/email`. The package sends
+no email. It calls the hook inside the database transaction that publishes a
+report, with what the email about the report says, and exports the body of
+that email as a template. The app wraps the body in an `@email` template of
+its own and sends it from a job. A job scheduled in the hook is a row of the
+publishing transaction, so the email is sent only for a report that is
+published. The template and the job below are from the `saas` app. `Layout`
+and `layoutData` are the email layout of `@elements/email`, and `sendOnce`
+and `emailOf` are the app's own functions: `sendOnce` calls `email.send`
+with a key, so a job that runs twice sends one email.
+
+```ehtml app/emails/report-published/index.ehtml
+import "./style.css";
+import type { LayoutData } from "@elements/email/models";
+import { Layout } from "@elements/email/emails/layout/template";
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import { ReportPublishedBody } from "@elements/investor-reports/emails/published/template";
+
+/** @email */
+<html lang="en" (
+  layout: LayoutData,
+  data: ReportPublishedData,
+)>
+  <head>
+    <title>{data.subject}</title>
+  </head>
+  <body class="email report-published">
+    <Layout data={layout}>
+      <ReportPublishedBody {data} />
+    </Layout>
+  </body>
+</html>
+```
+
+```ts app/jobs/send-report-published.ts
+import { Job } from "@elements/app";
+import * as email from "@elements/email";
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import ReportPublishedEmail from "#app/emails/report-published";
+import { investorUsers } from "#app/shared/investors/users";
+import { sendOnce } from "#app/shared/mail";
+import { emailOf } from "#app/shared/users";
+
+export class SendReportPublishedJob extends Job<ReportPublishedData> {
+  run() {
+    const data = this.fields;
+
+    for (const investor of investorUsers()) {
+      sendOnce({
+        to: emailOf(investor.id),
+        subject: data.subject,
+        body: new ReportPublishedEmail({ layout: email.layoutData(), data }),
+        userId: investor.id,
+        key: `report-published:${data.reportId}:${investor.id}`,
+      });
+    }
+  }
+}
+```
+
 ## Tables
 
 Schema `investorReports`.
@@ -43,38 +406,18 @@ Schema `investorReports`.
 - No percentage is stored. `capTableOf` computes each percentage from the
   holdings when the cap table is read.
 
+## Enums
+
 | Postgres type | TypeScript `enum` | Values |
 |---|---|---|
 | `investorReports.reportStatus` | `ReportStatus` | `draft`, `published` |
 | `investorReports.shareClassKind` | `ShareClassKind` | `common`, `preferred`, `optionPool` |
 | `investorReports.holderKind` | `HolderKind` | `founder`, `investor`, `employee`, `pool` |
 
-## Configure
+## Configuration
 
-```ts
-// setup/packages.ts
-import * as investorReports from "@elements/investor-reports";
-import { InvestorReportsAction } from "@elements/investor-reports/models";
-
-investorReports.configure(config.investorReports, {
-  authorize: (action) => {
-    switch (action) {
-      case InvestorReportsAction.Manage:
-        return isFinance();
-
-      case InvestorReportsAction.Read:
-        return isFinance() || isInvestor();
-    }
-  },
-  numbers: reportNumbers,
-  statements: reportStatements,
-  currentUserId: () => currentUser()?.id ?? null,
-  users: investorUsers,
-  onPublished: (data) => new SendReportPublishedJob(data).schedule(),
-});
-```
-
-Options, from the app's `config.jsoc`:
+"Integration" above has the `configure` call as an app writes it. The
+options come from the app's `config.jsoc`:
 
 | Option | Type | Default | What it sets |
 |---|---|---|---|
@@ -83,7 +426,9 @@ Options, from the app's `config.jsoc`:
 | `company` | `string` | `""` | The company's name, written at the top of a report. |
 | `capTableVisibility` | `"full"` or `"ownOnly"` | `"full"` | What a reader who cannot manage sees of the cap table. `full` shows every holder by name. `ownOnly` shows the reader's own holding and no other holder. `configure` throws for any other value. |
 
-Hooks. The package waits for each hook, so a hook can query the database.
+## Hooks
+
+The package waits for each hook, so a hook can query the database.
 
 | Hook | Type | What it does |
 |---|---|---|
@@ -92,14 +437,16 @@ Hooks. The package waits for each hook, so a hook can query the database.
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | Returns the income statement, the balance sheet and the cash flow statement of a quarter from the app's books. |
 | `currentUserId` | `() => string \| null \| Promise<string \| null>` | Returns the id of the signed-in user. The package finds the holder whose `userId` is that id. |
 | `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | Returns the users the cap table page offers to link a holder to. |
-| `onPublished` | `(data: ReportPublishedData) => unknown` | Called when a report is published, inside the database transaction that publishes it, with what the email about the report says. The app sends the email (see "The Published Email"). A throw leaves the report a draft. |
+| `onPublished` | `(data: ReportPublishedData) => unknown` | Called when a report is published, inside the database transaction that publishes it, with what the email about the report says. The app sends the email (see "Emails"). A throw leaves the report a draft. |
+
+## Permissions
 
 | `InvestorReportsAction` | Guards |
 |---|---|
 | `Manage` | The `load` of the reports page and of the cap table page, `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding`. Seeing a draft on the report page. Seeing every holder when `capTableVisibility` is `ownOnly`. |
 | `Read` | The `load` of the report page and of the investor home. |
 
-## The Financial Statements
+## Statements
 
 The `statements` hook returns `FinancialStatements`:
 
@@ -130,7 +477,7 @@ list is not empty, and the report stays a draft.
 A statement writes an amount with two decimal places and no currency sign,
 and an amount below zero in parentheses: `(1,234.56)`.
 
-## The Headline Numbers
+## Numbers
 
 `ReportNumbers` is what the `numbers` hook returns: `asOf`, `currency`,
 `cashCents`, `netBurnCents`, `runway`, `mrrCents`, `mrrGrowthRate`,
@@ -149,7 +496,7 @@ app that installs `@elements/metrics-cash` returns
 `metricsCash.runwayTextOf(summary.runway, currency)`, which also has the
 words for a runway that is not known.
 
-## The Published Email
+## Emails
 
 The package sends no email. It exports the body of the email about a
 published report, and the app sends it.
@@ -166,48 +513,15 @@ published report, and the app sends it.
 - `reportPublishedData(report)` returns the same data for a published
   report, for an app that sends the email again.
 
-The app writes the `@email` template and chooses who receives it:
-
-```ehtml
-// app/emails/report-published/index.ehtml
-import "./style.css";
-import type { ReportPublishedData } from "@elements/investor-reports/models";
-import { ReportPublishedBody } from "@elements/investor-reports/emails/published/template";
-
-/** @email */
-<html (data: ReportPublishedData)>
-  <body class="email report-published">
-    <div class="email-wrap">
-      <ReportPublishedBody {data} />
-    </div>
-  </body>
-</html>
-```
-
-```ts
-// app/jobs/send-report-published.ts
-import { Job, email } from "@elements/app";
-import type { ReportPublishedData } from "@elements/investor-reports/models";
-import ReportPublishedEmail from "#app/emails/report-published";
-import { investorEmails } from "#app/shared/investors/users";
-
-export class SendReportPublishedJob extends Job<ReportPublishedData> {
-  run() {
-    email({
-      to: investorEmails(),
-      subject: this.fields.subject,
-      body: new ReportPublishedEmail({ data: this.fields }),
-    });
-  }
-}
-```
+The app writes the `@email` template and chooses who receives it. "Hooks" in
+"Integration" has the template and the job of the `saas` app.
 
 `onPublished` runs inside the transaction that publishes the report. A job
 scheduled in it is a row of that transaction, so the email is sent only when
 the report is published. `email()` called in the hook itself sends before
 the transaction commits.
 
-## The Cap Table
+## Cap Table
 
 The founder adds share classes, holders and holdings on the cap table page.
 `currentCapTable()` returns a `CapTable`: the classes in their order with the
@@ -222,7 +536,7 @@ to `ownOnly`, the data `load` returns to a reader without `Manage` has
 `capTable: null`, so no other holder's name or shares reach the browser. No
 page sends a holder's `userId` to a browser.
 
-## The Update
+## Updates
 
 The update is Markdown. `blocksOf(text)` reads headings (`#`, `##`, `###`),
 paragraphs, bullet lists, numbered lists, `**bold**`, `*italic*`, `` `code` ``
@@ -235,7 +549,7 @@ or `mailto:`.
 The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 `## Asks` to the text. The headings are optional.
 
-## Functions
+## Exports
 
 | Function | What it does |
 |---|---|
@@ -266,17 +580,6 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 | `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding` | The rpc functions the pages call. Each calls `authorize(Manage)` first. |
 | `quarterOf`, `quarterBefore`, `quarterYearBefore`, `monthsOfQuarter`, `firstDayOfQuarter`, `lastDayOfQuarter`, `quarterName`, `quartersToDraft` | Quarter arithmetic, exported from `./models`. |
 
-## Templates
-
-| Import | Tag | Attributes |
-|---|---|---|
-| `@elements/investor-reports/templates/headline-numbers` | `<HeadlineNumbers>` | `numbers` |
-| `@elements/investor-reports/templates/statement-table` | `<StatementTable>` | `label`, `unit`, `columns`, `rows` |
-| `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text` |
-| `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
-| `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
-| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>` | `data` |
-
 ## Pages
 
 | Folder | Tag | Data type | Route in an app | `load` checks |
@@ -297,35 +600,15 @@ list shows the stored numbers of each published report.
 The report page prints as a document. Its stylesheet leaves the link back
 and the print button off the paper and keeps each statement on one page
 where the statement fits on one. The app's page hides its own layout when
-printing.
+printing. "Routes" in "Integration" has the two files of an app page.
 
-```ts
-// app/pages/investors/report/index.ts
-import { Request, Response } from "@elements/app";
-import load from "@elements/investor-reports/pages/report";
-import html from "./template";
+## Templates
 
-export default function route(req: Request, res: Response) {
-  return new html({
-    data: load(req, res),
-  });
-}
-```
-
-```ehtml
-// app/pages/investors/report/template.ehtml
-import "./style.css";
-import type { ReportData } from "@elements/investor-reports/pages/report";
-import { Report } from "@elements/investor-reports/pages/report/template";
-
-<html lang="en" (
-  data: ReportData,
-)>
-  <head>
-    <title>{data.title}</title>
-  </head>
-  <body>
-    <Report {data} />
-  </body>
-</html>
-```
+| Import | Tag | Attributes |
+|---|---|---|
+| `@elements/investor-reports/templates/headline-numbers` | `<HeadlineNumbers>` | `numbers` |
+| `@elements/investor-reports/templates/statement-table` | `<StatementTable>` | `label`, `unit`, `columns`, `rows` |
+| `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text` |
+| `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
+| `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
+| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>` | `data` |
