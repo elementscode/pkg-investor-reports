@@ -1,23 +1,25 @@
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* The three written sections of a draft, one under the other. */
-  .metrics-investors-editor {
+  /* A draft: its numbers, what does not tie, and the update to write. */
+  .investor-reports-editor {
     display: grid;
     gap: var(--space-5);
   }
 
-  /* Save, Publish and Preview under the sections. */
-  .metrics-investors-editor-actions {
+  /* Publish, Save, Add headings and Preview under the update. */
+  .investor-reports-editor-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
   }
 
-  /* The refusal of a save or a publish. */
-  .metrics-investors-error {
+  /* The sentences that say what does not tie. */
+  .investor-reports-problems {
+    display: grid;
+    gap: var(--space-1);
     margin: 0;
-    color: var(--danger);
+    padding-left: var(--space-5);
   }
 }

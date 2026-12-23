@@ -1,13 +1,19 @@
 import "./style.css";
 import type { InvestorHomeData } from "./index";
+import { Card, CardContent } from "@elements/ui/card";
 import { Empty } from "@elements/ui/empty";
 import { count, dayName, money } from "../../format";
-import type { ReportRow } from "../../rows";
+import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
+import { OwnHoldings } from "../../templates/own-holdings";
 
 /* Three numbers of a report on its card: recurring revenue, cash and customers. */
-function numbersLine(report: ReportRow): string {
+function numbersLine(report: ReportListItem): string {
   const numbers = report.numbers;
+
+  if (numbers === null) {
+    return "";
+  }
 
   return [
     `${money(numbers.mrrCents, numbers.currency)} recurring revenue`,
@@ -17,24 +23,19 @@ function numbersLine(report: ReportRow): string {
 }
 
 /**
- * The whole content of the investor's home page: today's numbers, then the
- * published reports, the newest first. data is what the page's load
- * function returns.
+ * The whole content of the investor's home page: the published reports,
+ * the newest first, the reader's own holding, and today's numbers. data
+ * is what the page's load function returns.
  */
 <InvestorHome (
   data: InvestorHomeData,
 )>
-  <div class="metrics-investors stack is-xl">
+  <div class="investor-reports stack is-xl">
     <header class="stack is-xs">
       <p e:if={data.company !== ""} class="eyebrow">{data.company}</p>
       <h1>Investor Reports</h1>
-      <p class="lede">Today's numbers, and each quarter's report.</p>
+      <p class="lede">Each quarter's report, your holding, and today's numbers.</p>
     </header>
-
-    <section class="stack is-md">
-      <h2>{`Today, ${dayName(data.today.asOf)}`}</h2>
-      <HeadlineNumbers numbers={data.today} />
-    </section>
 
     <section class="stack is-md">
       <h2>Quarterly Reports</h2>
@@ -42,15 +43,31 @@ function numbersLine(report: ReportRow): string {
       <Empty e:if={data.reports.length === 0} variant="outline" class="flex-none"
              title="No report is published yet." description="Each quarter's report appears here when it is published." />
 
-      <ul e:if={data.reports.length > 0} class="metrics-investors-report-list">
+      <ul e:if={data.reports.length > 0} class="investor-reports-report-list">
         <li e:for={report of data.reports}>
-          <a class="card metrics-investors-report-link" href={`${data.investorPath}/reports/${report.id}`}>
-            <span class="metrics-investors-report-link-name">{report.name}</span>
-            <span class="metrics-investors-report-link-date">{`Published ${dayName(report.publishedOn)}`}</span>
-            <span class="metrics-investors-report-link-numbers">{numbersLine(report)}</span>
+          <a class="investor-reports-report-link" href={`${data.investorPath}/reports/${report.id}`}>
+            <Card>
+              <CardContent>
+                <div class="investor-reports-report-link">
+                  <span class="investor-reports-report-link-name">{report.name}</span>
+                  <span class="investor-reports-report-link-date">{`Published ${dayName(report.publishedOn)}`}</span>
+                  <span class="investor-reports-report-link-numbers">{numbersLine(report)}</span>
+                </div>
+              </CardContent>
+            </Card>
           </a>
         </li>
       </ul>
+    </section>
+
+    <section e:if={data.ownHoldings.length > 0} class="stack is-md">
+      <h2>Your Holding</h2>
+      <OwnHoldings holdings={data.ownHoldings} />
+    </section>
+
+    <section class="stack is-md">
+      <h2>{`Today, ${dayName(data.today.asOf)}`}</h2>
+      <HeadlineNumbers numbers={data.today} />
     </section>
   </div>
 </InvestorHome>

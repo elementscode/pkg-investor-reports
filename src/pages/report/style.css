@@ -2,99 +2,84 @@
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
   /* A report is a document: one column of a width that reads well. */
-  .metrics-investors-report {
-    max-width: 62rem;
+  .investor-reports-report {
+    max-width: 54rem;
     margin-inline: auto;
   }
 
   /* The link back and the print button, over the title. */
-  .metrics-investors-report-actions {
+  .investor-reports-report-actions {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
   }
 
-  /* The cash chart beside the recurring revenue chart. */
-  .metrics-investors-report-charts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6);
-    align-items: start;
-  }
-
-  /* A written section: its paragraphs at a reading width. */
-  .metrics-investors-report-written p {
-    max-width: 44rem;
+  /* The period a statement covers, under its name. */
+  .investor-reports-report-period {
     margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
   }
 
-  .metrics-investors-report-written p + p {
-    margin-top: var(--space-3);
+  /* A statement keeps to the width its figures need, so a caption is never far from its figure. */
+  .investor-reports-report-statement {
+    max-width: 44rem;
   }
 
-  .metrics-investors-report-unwritten {
+  .investor-reports-report-unwritten {
+    margin: 0;
     color: var(--ink-soft);
   }
 
-  @media (max-width: 60rem) {
-    .metrics-investors-report-charts {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .investor-reports-report-problems {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-5);
   }
 
   /*
-   * On paper the report is one or two pages: the title, the numbers, the
-   * two charts and the income statement on the first, and the written
-   * sections after them. The link back and the print button are not
-   * printed, no card, chart, table or paragraph is cut by a page break,
-   * and a heading stays with what it heads.
+   * On paper the link back and the print button are left out, each
+   * statement starts with its heading and is not cut by a page break
+   * where it fits on one page, and no card is cut.
    */
   @media print {
     @page {
       margin: 14mm;
     }
 
-    .metrics-investors-report {
+    .investor-reports-report {
       max-width: none;
-      gap: var(--space-4);
+      gap: var(--space-5);
       font-size: 10.5pt;
     }
 
-    .metrics-investors-report-actions {
+    .investor-reports-report-actions {
       display: none;
     }
 
-    .metrics-investors-report h1 {
+    .investor-reports-report h1 {
       font-size: 20pt;
     }
 
-    .metrics-investors-report h2 {
+    .investor-reports-report h2 {
       font-size: 13pt;
       break-after: avoid;
     }
 
-    .metrics-investors-report-charts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
+    .investor-reports-report-period {
+      break-after: avoid;
     }
 
-    .metrics-investors-report .chart {
-      height: 9rem !important;
-    }
-
-    .metrics-investors-report .card,
-    .metrics-investors-report .metrics-investors-income,
-    .metrics-investors-report-written p {
+    .investor-reports-report-statement {
+      max-width: none;
       break-inside: avoid;
     }
 
-    .metrics-investors-report .card {
+    .investor-reports-report .card {
       box-shadow: none;
-    }
-
-    .metrics-investors-report-written p {
-      max-width: none;
+      break-inside: avoid;
     }
   }
 }

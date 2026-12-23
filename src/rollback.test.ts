@@ -8,46 +8,30 @@
  */
 import { test, equal, db } from "@elements/app";
 import { configure } from "./configure";
-import { Quarter, ReportStatus, RunwayState } from "./models";
+import { burningNumbers, tiedStatements } from "./fixtures";
+import { Quarter, ReportStatus } from "./models";
 import { draftReport, findReport, listPublishedReports, publishReport } from "./services";
 
 const QUARTER: Quarter = { year: 1999, quarter: 1 };
 
 function cleanUp(): void {
   db.query`
-    delete from metricsInvestors.reports
+    delete from investorReports.reports
     where year = ${QUARTER.year}
   `;
 
   configure();
 }
 
-test("a throw from onPublished leaves the report a draft with no numbers", async () => {
+test("a throw from onPublished leaves the report a draft with no snapshot", async () => {
   cleanUp();
 
   configure({}, {
-    numbers: () => {
-      return {
-        asOf: "1999-03-31",
-        currency: "USD",
-        cashCents: 60000000,
-        netBurnCents: 10000000,
-        runway: { state: RunwayState.Burning, months: 6, runsOutOn: "1999-09-30" },
-        mrrCents: 4200000,
-        mrrGrowthRate: null,
-        payingCustomers: 140,
-        customerChurnRate: null,
-        months: [],
-        income: {
-          revenueCents: 0,
-          costOfSalesCents: 0,
-          grossProfitCents: 0,
-          operatingExpensesCents: 0,
-          netIncomeCents: 0,
-        },
-      };
-    },
-    onPublished: () => {
+    numbers: burningNumbers,
+    statements: tiedStatements,
+    onPublished: async () => {
+      await Promise.resolve();
+
       throw new Error("the email could not be queued");
     },
   });

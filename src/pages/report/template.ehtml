@@ -1,22 +1,25 @@
 import "./style.css";
 import type { ReportData } from "./index";
+import { Alert } from "@elements/ui/alert";
 import { Badge } from "@elements/ui/badge";
 import { Button } from "@elements/ui/button";
-import { Card, CardContent } from "@elements/ui/card";
-import { dayName, paragraphs } from "../../format";
+import { dayName } from "../../format";
 import { ReportStatus } from "../../models";
 import type { ReportRow } from "../../rows";
+import { balanceRows, cashFlowRows, incomeColumns, incomeRows } from "../../statement-rows";
+import { CapTableView } from "../../templates/cap-table-view";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
-import { IncomeTable } from "../../templates/income-table";
-import { MonthsChart } from "../../templates/months-chart";
+import { OwnHoldings } from "../../templates/own-holdings";
+import { StatementTable } from "../../templates/statement-table";
+import { UpdateText } from "../../templates/update-text";
 
 /* The line under the title: when it was published, and the day its numbers are of. */
 function dateLine(report: ReportRow): string {
   if (report.status === ReportStatus.Draft) {
-    return `Not published. The numbers are live, as of ${dayName(report.numbers.asOf)}.`;
+    return `Draft. The books and the cap table are read as they are now, to ${dayName(report.numbers.asOf)}.`;
   }
 
-  return `Published ${dayName(report.publishedOn)}. The numbers are as of ${dayName(report.numbers.asOf)}.`;
+  return `Published ${dayName(report.publishedOn)}. Figures are as of ${dayName(report.numbers.asOf)}.`;
 }
 
 function printReport(): void {
@@ -25,15 +28,15 @@ function printReport(): void {
 
 /**
  * The whole content of one report, as an investor reads it: the headline
- * numbers, cash and recurring revenue by month, the quarter's income
- * statement, and the three written sections. It prints on one or two
- * pages. data is what the page's load function returns.
+ * numbers, the written update, the income statement, the balance sheet,
+ * the cash flow statement and the cap table. data is what the page's
+ * load function returns.
  */
 <Report (
   data: ReportData,
 )>
-  <article class="metrics-investors metrics-investors-report stack is-xl">
-    <div class="metrics-investors-report-actions">
+  <article class="investor-reports investor-reports-report stack is-xl">
+    <div class="investor-reports-report-actions">
       <a class="link-action" href={data.backPath}>← All reports</a>
       <Button variant="outline" size="sm" onclick={printReport}>Print</Button>
     </div>
@@ -49,45 +52,63 @@ function printReport(): void {
 
     <HeadlineNumbers numbers={data.report.numbers} />
 
-    <div class="metrics-investors-report-charts">
-      <Card title="Cash" description="At the end of each month.">
-        <CardContent>
-          <MonthsChart months={data.report.numbers.months} series="cash" currency={data.report.numbers.currency} />
-        </CardContent>
-      </Card>
+    <Alert e:if={data.report.problems.length > 0} variant="danger" title="The statements do not tie, so this report cannot be published">
+      <ul class="investor-reports-report-problems">
+        <li e:for={problem of data.report.problems.map((text, id) => ({ id, text }))}>{problem.text}</li>
+      </ul>
+    </Alert>
 
-      <Card title="Monthly recurring revenue" description="At the end of each month.">
-        <CardContent>
-          <MonthsChart months={data.report.numbers.months} series="mrr" currency={data.report.numbers.currency} />
-        </CardContent>
-      </Card>
-    </div>
+    <section class="investor-reports-report-section stack is-sm">
+      <h2>Update</h2>
+      <UpdateText e:if={data.report.updateText !== null} text={data.report.updateText} />
+      <p e:else class="investor-reports-report-unwritten">Not written yet.</p>
+    </section>
 
-    <section class="stack is-md">
+    <section class="investor-reports-report-section investor-reports-report-statement stack is-sm">
       <h2>Income Statement</h2>
-      <IncomeTable
-        income={data.report.numbers.income}
-        currency={data.report.numbers.currency}
-        label={`${data.report.name}, to ${dayName(data.report.numbers.asOf)}`}
+      <p class="investor-reports-report-period">
+        {`${dayName(data.report.statements.income.current.from)} to ${dayName(data.report.statements.income.current.to)}`}
+      </p>
+      <StatementTable
+        label="Income statement"
+        unit={data.report.statements.currency}
+        columns={incomeColumns(data.report.statements.income)}
+        rows={incomeRows(data.report.statements.income)}
       />
     </section>
 
-    <section class="metrics-investors-report-written stack is-sm">
-      <h2>Highlights</h2>
-      <p e:for={text of paragraphs(data.report.highlights)}>{text}</p>
-      <p e:if={data.report.highlights === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    <section class="investor-reports-report-section investor-reports-report-statement stack is-sm">
+      <h2>Balance Sheet</h2>
+      <p class="investor-reports-report-period">{`As of ${dayName(data.report.statements.balanceSheet.asOf)}`}</p>
+      <StatementTable
+        label="Balance sheet"
+        unit={data.report.statements.currency}
+        columns={[dayName(data.report.statements.balanceSheet.asOf)]}
+        rows={balanceRows(data.report.statements.balanceSheet)}
+      />
     </section>
 
-    <section class="metrics-investors-report-written stack is-sm">
-      <h2>Lowlights</h2>
-      <p e:for={text of paragraphs(data.report.lowlights)}>{text}</p>
-      <p e:if={data.report.lowlights === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    <section class="investor-reports-report-section investor-reports-report-statement stack is-sm">
+      <h2>Cash Flow Statement</h2>
+      <p class="investor-reports-report-period">
+        {`${dayName(data.report.statements.cashFlow.from)} to ${dayName(data.report.statements.cashFlow.to)}`}
+      </p>
+      <StatementTable
+        label="Cash flow statement"
+        unit={data.report.statements.currency}
+        columns={[data.report.name]}
+        rows={cashFlowRows(data.report.statements.cashFlow)}
+      />
     </section>
 
-    <section class="metrics-investors-report-written stack is-sm">
-      <h2>Asks</h2>
-      <p e:for={text of paragraphs(data.report.asks)}>{text}</p>
-      <p e:if={data.report.asks === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    <section e:if={data.report.capTable !== null || data.report.ownHoldings.length > 0}
+             class="investor-reports-report-section stack is-sm">
+      <h2>{data.report.capTable !== null ? "Cap Table" : "Your Holding"}</h2>
+      <p class="investor-reports-report-period">
+        {data.report.status === ReportStatus.Draft ? "As it stands now" : `As of ${dayName(data.report.publishedOn)}`}
+      </p>
+      <OwnHoldings holdings={data.report.ownHoldings} />
+      <CapTableView e:if={data.report.capTable !== null} capTable={data.report.capTable!} />
     </section>
   </article>
 </Report>

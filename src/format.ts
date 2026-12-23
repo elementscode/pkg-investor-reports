@@ -1,4 +1,4 @@
-/* How the templates write money, counts, rates, months and days. */
+/* How the templates write money, statement amounts, counts, rates and days. */
 
 const whole = new Map<string, Intl.NumberFormat>();
 
@@ -13,21 +13,6 @@ export function money(cents: number, currency: string = "USD"): string {
   }
 
   return formatter.format(cents / 100);
-}
-
-const compact = new Map<string, Intl.NumberFormat>();
-
-/** An amount of whole units for a chart's axis, such as "$620K". */
-export function compactMoney(amount: number, currency: string = "USD"): string {
-  const code = currency || "USD";
-  let formatter = compact.get(code);
-
-  if (!formatter) {
-    formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: code, notation: "compact" });
-    compact.set(code, formatter);
-  }
-
-  return formatter.format(amount);
 }
 
 const counts = new Intl.NumberFormat("en-US");
@@ -47,13 +32,6 @@ export function signedPercent(rate: number): string {
   return rate > 0 ? `+${percent(rate)}` : percent(rate);
 }
 
-const MONTH: Intl.DateTimeFormatOptions = { month: "short", year: "2-digit", timeZone: "UTC" };
-
-/** A month such as "2026-12" as "Dec 26". */
-export function monthName(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", MONTH);
-}
-
 const DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeZone: "UTC" };
 
 /** A day such as "2026-12-14" as "Dec 14, 2026", or "" for none. */
@@ -65,10 +43,20 @@ export function dayName(day: string | null): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", DAY);
 }
 
-/** The paragraphs of a written section: its lines, with the empty ones left out. */
-export function paragraphs(text: string | null): string[] {
-  return (text ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
+const amounts = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * An amount of whole cents as a statement writes it: two decimal places,
+ * no currency sign, and an amount below zero in parentheses. 123456 is
+ * "1,234.56" and -123456 is "(1,234.56)".
+ */
+export function amount(cents: number): string {
+  const text = amounts.format(Math.abs(cents) / 100);
+
+  return cents < 0 ? `(${text})` : text;
+}
+
+/** A fraction as a percentage with two decimals, as a cap table writes it: 0.25 is "25.00%". */
+export function sharePercent(fraction: number): string {
+  return `${(fraction * 100).toFixed(2)}%`;
 }

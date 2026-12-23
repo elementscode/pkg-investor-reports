@@ -1,0 +1,59 @@
+import "./style.css";
+import { Block, BlockKind, Span, blocksOf } from "../../markdown";
+
+/* The blocks of an update with their position, so each has a key. */
+function numberedBlocks(text: string | null): (Block & { id: number })[] {
+  return blocksOf(text).map((block, id) => ({ ...block, id }));
+}
+
+function numberedSpans(spans: Span[]): (Span & { id: number })[] {
+  return spans.map((span, id) => ({ ...span, id }));
+}
+
+function numberedItems(items: Span[][]): { id: number; spans: Span[] }[] {
+  return items.map((spans, id) => ({ id, spans }));
+}
+
+/** One run of text of an update, in its style. The text is written as text, never as HTML. */
+<UpdateSpan (
+  span: Span,
+)>
+  <a e:if={span.href !== ""} href={span.href} rel="noopener noreferrer">{span.text}</a>
+  <code e:elseif={span.code}>{span.text}</code>
+  <strong e:elseif={span.bold}>{span.text}</strong>
+  <em e:elseif={span.italic}>{span.text}</em>
+  <span e:else>{span.text}</span>
+</UpdateSpan>
+
+/**
+ * The written update of a report. `text` is Markdown: headings,
+ * paragraphs, lists, bold, italic, code and links. Every character of it
+ * is written as text, so a tag typed into an update is shown as typed.
+ */
+<UpdateText (
+  text: string | null,
+)>
+  <div class="investor-reports-update">
+    <div e:for={block of numberedBlocks(text)} class="investor-reports-update-block">
+      <h3 e:if={block.kind === BlockKind.Heading && block.level === 1}>
+        <UpdateSpan e:for={span of numberedSpans(block.spans)} {span} />
+      </h3>
+      <h4 e:elseif={block.kind === BlockKind.Heading}>
+        <UpdateSpan e:for={span of numberedSpans(block.spans)} {span} />
+      </h4>
+      <ul e:elseif={block.kind === BlockKind.BulletList}>
+        <li e:for={item of numberedItems(block.items)}>
+          <UpdateSpan e:for={span of numberedSpans(item.spans)} {span} />
+        </li>
+      </ul>
+      <ol e:elseif={block.kind === BlockKind.NumberedList}>
+        <li e:for={item of numberedItems(block.items)}>
+          <UpdateSpan e:for={span of numberedSpans(item.spans)} {span} />
+        </li>
+      </ol>
+      <p e:else>
+        <UpdateSpan e:for={span of numberedSpans(block.spans)} {span} />
+      </p>
+    </div>
+  </div>
+</UpdateText>

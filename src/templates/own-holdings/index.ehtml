@@ -1,0 +1,26 @@
+import { StatCard } from "@elements/ui/stat-card";
+import { count, sharePercent } from "../../format";
+import type { OwnHolding } from "../../models";
+
+/* The reader's holdings with their position, so each card has a key. */
+function numbered(holdings: OwnHolding[]): (OwnHolding & { id: number })[] {
+  return holdings.map((holding, id) => ({ ...holding, id }));
+}
+
+/**
+ * What the reader holds: one card for each class they hold shares of,
+ * with the shares and their fully diluted percentage. `holdings` is the
+ * ownHoldings of a page's data. It writes nothing for a reader with none.
+ */
+<OwnHoldings (
+  holdings: OwnHolding[],
+)>
+  <div e:if={holdings.length > 0} class="stat-cards">
+    <StatCard
+      e:for={holding of numbered(holdings)}
+      label={`${holding.holder}, ${holding.className}`}
+      value={`${count(holding.shares)} shares`}
+      note={`${sharePercent(holding.percent)} of the company, fully diluted`}
+    />
+  </div>
+</OwnHoldings>

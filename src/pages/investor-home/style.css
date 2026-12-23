@@ -2,7 +2,7 @@
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
   /* The published reports, one card each, in rows that wrap. */
-  .metrics-investors-report-list {
+  .investor-reports-report-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
     gap: var(--space-4);
@@ -11,31 +11,27 @@
     list-style: none;
   }
 
-  /* A report's card is one link: the quarter, the day it was published and three of its numbers. */
-  .metrics-investors-report-link {
+  /* The three lines of a report's card, which is one link: the quarter,
+     the day it was published and three of its numbers. */
+  .investor-reports-report-link {
     display: grid;
     gap: var(--space-2);
-    padding: var(--space-5);
     color: inherit;
     text-decoration: none;
   }
 
-  .metrics-investors-report-link:hover {
-    border-color: var(--accent);
-  }
-
-  .metrics-investors-report-link-name {
+  .investor-reports-report-link-name {
     font-size: var(--text-lg);
     font-weight: var(--weight-semibold);
   }
 
-  .metrics-investors-report-link-date,
-  .metrics-investors-report-link-numbers {
+  .investor-reports-report-link-date,
+  .investor-reports-report-link-numbers {
     font-size: var(--text-sm);
     color: var(--ink-soft);
   }
 
-  .metrics-investors-report-link-numbers {
+  .investor-reports-report-link-numbers {
     font-variant-numeric: tabular-nums lining-nums;
   }
 }

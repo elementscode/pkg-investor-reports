@@ -1,0 +1,62 @@
+import "./style.css";
+import { count, sharePercent } from "../../format";
+import { CapTable, CapTableHolder, HolderKind } from "../../models";
+
+const HOLDER_KIND: Record<HolderKind, string> = {
+  [HolderKind.Founder]: "Founder",
+  [HolderKind.Investor]: "Investor",
+  [HolderKind.Employee]: "Employee",
+  [HolderKind.Pool]: "Option pool",
+};
+
+/* A holder's shares in each class with the class's position, so each cell has a key. A class with none is blank. */
+function cells(holder: CapTableHolder): { id: number; text: string }[] {
+  return holder.sharesByClass.map((shares, id) => ({ id, text: shares === 0 ? "" : count(shares) }));
+}
+
+/**
+ * The cap table: one row for each holder with their shares in each class,
+ * their total and their fully diluted percentage, then a row of totals.
+ * `capTable` is currentCapTable(), or the cap table of a report.
+ */
+<CapTableView (
+  capTable: CapTable,
+)>
+  <div class="investor-reports-statement-scroll">
+    <table class="investor-reports-cap-table" aria-label="Cap table">
+      <thead>
+        <tr>
+          <th scope="col">Holder</th>
+          <th e:for={each of capTable.classes} scope="col" class="investor-reports-cap-table-figure">{each.name}</th>
+          <th scope="col" class="investor-reports-cap-table-figure">Total shares</th>
+          <th scope="col" class="investor-reports-cap-table-figure">Fully diluted</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr e:for={holder of capTable.holders}>
+          <th scope="row">
+            {holder.name}
+            <span class="investor-reports-cap-table-kind">{HOLDER_KIND[holder.kind]}</span>
+          </th>
+          <td e:for={cell of cells(holder)} class="investor-reports-cap-table-figure">{cell.text}</td>
+          <td class="investor-reports-cap-table-figure">{count(holder.shares)}</td>
+          <td class="investor-reports-cap-table-figure">{sharePercent(holder.percent)}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="is-total">
+          <th scope="row">Total</th>
+          <td e:for={each of capTable.classes} class="investor-reports-cap-table-figure">{count(each.shares)}</td>
+          <td class="investor-reports-cap-table-figure">{count(capTable.totalShares)}</td>
+          <td class="investor-reports-cap-table-figure">{sharePercent(capTable.totalShares === 0 ? 0 : 1)}</td>
+        </tr>
+        <tr class="is-share">
+          <th scope="row">Share of all shares</th>
+          <td e:for={each of capTable.classes} class="investor-reports-cap-table-figure">{sharePercent(each.percent)}</td>
+          <td class="investor-reports-cap-table-figure"></td>
+          <td class="investor-reports-cap-table-figure"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</CapTableView>

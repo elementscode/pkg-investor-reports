@@ -1,0 +1,50 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* The written update, at a width that reads well. */
+  .investor-reports-update {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 44rem;
+  }
+
+  .investor-reports-update h3,
+  .investor-reports-update h4,
+  .investor-reports-update p,
+  .investor-reports-update ul,
+  .investor-reports-update ol {
+    margin: 0;
+  }
+
+  .investor-reports-update h3 {
+    margin-top: var(--space-3);
+    font-size: var(--text-lg);
+  }
+
+  .investor-reports-update h4 {
+    font-size: var(--text-base);
+  }
+
+  .investor-reports-update ul,
+  .investor-reports-update ol {
+    display: grid;
+    gap: var(--space-1);
+    padding-left: var(--space-5);
+  }
+
+  @media print {
+    .investor-reports-update {
+      max-width: none;
+    }
+
+    .investor-reports-update h3,
+    .investor-reports-update h4 {
+      break-after: avoid;
+    }
+
+    .investor-reports-update p,
+    .investor-reports-update li {
+      break-inside: avoid;
+    }
+  }
+}

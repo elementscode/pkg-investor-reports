@@ -1,0 +1,99 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* A statement wider than a narrow screen scrolls sideways inside its own box. */
+  .investor-reports-statement-scroll {
+    overflow-x: auto;
+  }
+
+  /* A statement is a plain table: captions on the left, and every figure
+     in a column of digits of one width, set against the right edge. */
+  .investor-reports-statement {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .investor-reports-statement th,
+  .investor-reports-statement td {
+    padding: var(--space-1) 0;
+    border: 0;
+    background: none;
+    font-weight: var(--weight-regular);
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  .investor-reports-statement .investor-reports-statement-figure {
+    width: 9.5rem;
+    padding-left: var(--space-4);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* The column headings: the period of each column of figures, over one rule. */
+  .investor-reports-statement thead th {
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--ink);
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* The name of a group of lines. */
+  .investor-reports-statement-row.is-heading th {
+    padding-top: var(--space-4);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* A line of a group is indented under the group's name. */
+  .investor-reports-statement-row.is-line th {
+    padding-left: var(--space-4);
+  }
+
+  .investor-reports-statement-row.is-plain th,
+  .investor-reports-statement-row.is-plain td {
+    padding-top: var(--space-3);
+  }
+
+  /* The sum of a group: a single rule over its figure. */
+  .investor-reports-statement-row.is-subtotal th,
+  .investor-reports-statement-row.is-subtotal td,
+  .investor-reports-statement-row.is-total th,
+  .investor-reports-statement-row.is-total td {
+    font-weight: var(--weight-semibold);
+  }
+
+  .investor-reports-statement-row.is-subtotal td,
+  .investor-reports-statement-row.is-total td {
+    border-top: 1px solid var(--ink);
+  }
+
+  /* A result of the statement: a single rule over its figure and a double rule under it. */
+  .investor-reports-statement-row.is-total th,
+  .investor-reports-statement-row.is-total td {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .investor-reports-statement-row.is-total td {
+    border-bottom: 3px double var(--ink);
+  }
+
+  /* The rules of two columns do not touch, so each column reads as its own sum. */
+  .investor-reports-statement-row.is-subtotal td,
+  .investor-reports-statement-row.is-total td {
+    background-clip: padding-box;
+  }
+
+  @media print {
+    .investor-reports-statement {
+      font-size: 9.5pt;
+    }
+
+    .investor-reports-statement-row {
+      break-inside: avoid;
+    }
+  }
+}

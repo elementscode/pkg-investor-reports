@@ -1,0 +1,29 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* The fields of a form in one row that wraps, with its button level with the inputs. */
+  .investor-reports-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+
+  /* The shares of a holding, typed in its row of the table. */
+  .investor-reports-shares-input {
+    width: 9rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .investor-reports-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .investor-reports-hint {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+}

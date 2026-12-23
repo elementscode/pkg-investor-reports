@@ -1,0 +1,67 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* The cap table is drawn like a statement: names on the left, and every
+     figure in digits of one width against the right edge of its column. */
+  .investor-reports-cap-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .investor-reports-cap-table th,
+  .investor-reports-cap-table td {
+    padding: var(--space-2) 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: none;
+    font-weight: var(--weight-regular);
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  .investor-reports-cap-table .investor-reports-cap-table-figure {
+    padding-left: var(--space-4);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .investor-reports-cap-table thead th {
+    border-bottom: 1px solid var(--ink);
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* What kind of holder a row is, after the holder's name. */
+  .investor-reports-cap-table-kind {
+    margin-left: var(--space-2);
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+  }
+
+  /* The totals: a single rule over the figures and a double rule under them. */
+  .investor-reports-cap-table tfoot .is-total th,
+  .investor-reports-cap-table tfoot .is-total td {
+    border-top: 1px solid var(--ink);
+    border-bottom: 3px double var(--ink);
+    font-weight: var(--weight-semibold);
+  }
+
+  .investor-reports-cap-table tfoot .is-share th,
+  .investor-reports-cap-table tfoot .is-share td {
+    border-bottom: 0;
+    color: var(--ink-soft);
+  }
+
+  @media print {
+    .investor-reports-cap-table {
+      font-size: 9.5pt;
+    }
+
+    .investor-reports-cap-table tr {
+      break-inside: avoid;
+    }
+  }
+}

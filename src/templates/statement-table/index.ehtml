@@ -1,0 +1,38 @@
+import "./style.css";
+import type { StatementRow } from "../../statement-rows";
+
+/* The heading of a figure column with its position, so two columns with one heading are two columns. */
+function numbered(columns: string[]): { id: number; label: string }[] {
+  return columns.map((label, id) => ({ id, label }));
+}
+
+/**
+ * One financial statement as a table: a caption for each row and one
+ * column of figures for each period. `rows` comes from incomeRows,
+ * balanceRows or cashFlowRows. `label` names the table for a screen
+ * reader, `unit` is written over the captions, such as "USD", and
+ * `columns` are the headings of the figure columns.
+ */
+<StatementTable (
+  label: string,
+  unit: string = "",
+  columns: string[],
+  rows: StatementRow[],
+)>
+  <div class="investor-reports-statement-scroll">
+    <table class="investor-reports-statement" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col" class="investor-reports-statement-unit">{unit}</th>
+          <th e:for={column of numbered(columns)} scope="col" class="investor-reports-statement-figure">{column.label}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr e:for={row of rows} class={`investor-reports-statement-row is-${row.kind}`}>
+          <th scope="row">{row.label}</th>
+          <td e:for={figure of row.figures} class="investor-reports-statement-figure">{figure.text}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</StatementTable>

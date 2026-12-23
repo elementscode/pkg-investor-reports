@@ -8,30 +8,45 @@ type Tone = "good" | "bad" | "neutral";
 /* A runway shorter than this many months is drawn as bad news. */
 const SHORT_RUNWAY_MONTHS = 6;
 
-/* The line under the net burn number. Cash that grew is a burn below zero. */
+/* What a card shows for a number that is not known. The line under it says why. */
+const UNKNOWN = "–";
+
+/* The line under the cash number: what cash did in an average month. */
 function burnChange(numbers: ReportNumbers): string {
-  if (numbers.netBurnCents < 0) {
-    return `Cash grew by ${money(-numbers.netBurnCents, numbers.currency)} a month`;
+  const burn = numbers.netBurnCents;
+
+  if (burn === null) {
+    return "Burn is not known yet: no complete month";
   }
 
-  if (numbers.netBurnCents === 0) {
+  if (burn < 0) {
+    return `Cash grew by ${money(-burn, numbers.currency)} a month`;
+  }
+
+  if (burn === 0) {
     return "Cash in equals cash out";
   }
 
-  return `Cash fell by ${money(numbers.netBurnCents, numbers.currency)} a month`;
+  return `Cash fell by ${money(burn, numbers.currency)} a month`;
 }
 
 function burnTone(numbers: ReportNumbers): Tone {
-  if (numbers.netBurnCents === 0) {
+  const burn = numbers.netBurnCents;
+
+  if (burn === null || burn === 0) {
     return "neutral";
   }
 
-  return numbers.netBurnCents < 0 ? "good" : "bad";
+  return burn < 0 ? "good" : "bad";
 }
 
-/* The runway number: months of cash, or that cash is not going down. */
+/* The runway number: months of cash, that cash is not going down, or a dash when it is not known. */
 function runwayValue(numbers: ReportNumbers): string {
   const runway = numbers.runway;
+
+  if (runway === null) {
+    return UNKNOWN;
+  }
 
   if (runway.state === RunwayState.NotBurning) {
     return "Not burning";
@@ -43,8 +58,12 @@ function runwayValue(numbers: ReportNumbers): string {
 function runwayChange(numbers: ReportNumbers): string {
   const runway = numbers.runway;
 
+  if (runway === null) {
+    return "Not known yet: no complete month";
+  }
+
   if (runway.state === RunwayState.NotBurning) {
-    return "Cash is not going down, so it does not run out";
+    return "Cash is not going down";
   }
 
   return `Cash runs out on ${dayName(runway.runsOutOn)}`;
@@ -52,6 +71,10 @@ function runwayChange(numbers: ReportNumbers): string {
 
 function runwayTone(numbers: ReportNumbers): Tone {
   const runway = numbers.runway;
+
+  if (runway === null) {
+    return "neutral";
+  }
 
   if (runway.state === RunwayState.NotBurning) {
     return "good";
@@ -61,7 +84,11 @@ function runwayTone(numbers: ReportNumbers): Tone {
 }
 
 function growthChange(numbers: ReportNumbers): string {
-  return numbers.mrrGrowthRate === null ? "" : `${signedPercent(numbers.mrrGrowthRate)} over the quarter`;
+  if (numbers.mrrGrowthRate === null) {
+    return "Growth is not known: no revenue the quarter before";
+  }
+
+  return `${signedPercent(numbers.mrrGrowthRate)} over the quarter`;
 }
 
 function growthTone(numbers: ReportNumbers): Tone {
@@ -72,24 +99,28 @@ function growthTone(numbers: ReportNumbers): Tone {
   return numbers.mrrGrowthRate > 0 ? "good" : "bad";
 }
 
+/* The note under the customers number: the share of them lost in a month. */
+function churnNote(numbers: ReportNumbers): string {
+  if (numbers.customerChurnRate === null) {
+    return "Churn is not known yet";
+  }
+
+  return `${percent(numbers.customerChurnRate)} lost a month`;
+}
+
 /**
- * The six headline numbers of a report: cash, net burn, runway, recurring
- * revenue with its growth, paying customers and customer churn. `numbers`
- * is a report's numbers, or numbersToday().
+ * The four headline numbers of a report: cash, runway, recurring revenue
+ * and paying customers. `numbers` is a report's numbers, or the numbers
+ * of the quarter that is running. A number that is not known is drawn as
+ * a dash with the reason under it, never as zero.
  */
 <HeadlineNumbers (
   numbers: ReportNumbers,
 )>
-  <div class="metrics-investors-numbers">
+  <div class="investor-reports-numbers">
     <StatCard
       label="Cash"
       value={money(numbers.cashCents, numbers.currency)}
-      note={`On ${dayName(numbers.asOf)}`}
-    />
-
-    <StatCard
-      label="Net burn a month"
-      value={money(numbers.netBurnCents, numbers.currency)}
       change={burnChange(numbers)}
       tone={burnTone(numbers)}
     />
@@ -111,12 +142,7 @@ function growthTone(numbers: ReportNumbers): Tone {
     <StatCard
       label="Paying customers"
       value={count(numbers.payingCustomers)}
-    />
-
-    <StatCard
-      label="Customer churn a month"
-      value={numbers.customerChurnRate === null ? "No rate yet" : percent(numbers.customerChurnRate)}
-      note="The average month of the quarter"
+      note={churnNote(numbers)}
     />
   </div>
 </HeadlineNumbers>
