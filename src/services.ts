@@ -536,7 +536,7 @@ export function addHolder(input: NewHolder): Holder {
   }
 
   if (userId !== null && !UUID.test(userId)) {
-    throw new ValidationError("The user to link is not a user id.");
+    throw new ValidationError("userId must be the user's id, a UUID.");
   }
 
   // The insert writes nothing when a holder has the name or the user, in
