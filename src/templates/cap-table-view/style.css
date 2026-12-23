@@ -34,6 +34,11 @@
     font-weight: var(--weight-semibold);
   }
 
+  /* A holder's name stays on one line, and a table wider than a narrow screen scrolls sideways. */
+  .investor-reports-cap-table tbody th {
+    white-space: nowrap;
+  }
+
   /* What kind of holder a row is, after the holder's name. */
   .investor-reports-cap-table-kind {
     margin-left: var(--space-2);
@@ -55,9 +60,23 @@
     color: var(--ink-soft);
   }
 
+  /* The totals are written once, under the last holder. Without this a
+     browser repeats a table's footer at the bottom of every printed page,
+     which puts the totals under a part of the holders. */
+  .investor-reports-cap-table tfoot {
+    display: table-row-group;
+  }
+
   @media print {
     .investor-reports-cap-table {
-      font-size: 9.5pt;
+      font-size: 9pt;
+      break-inside: avoid;
+    }
+
+    .investor-reports-cap-table th,
+    .investor-reports-cap-table td {
+      padding-top: var(--space-1);
+      padding-bottom: var(--space-1);
     }
 
     .investor-reports-cap-table tr {

@@ -87,9 +87,35 @@
     background-clip: padding-box;
   }
 
+  /* On a narrow screen a column of figures is as wide as its longest figure, so the captions keep the rest. */
+  @media (max-width: 40rem) {
+    .investor-reports-statement .investor-reports-statement-figure {
+      width: 1%;
+      padding-left: var(--space-3);
+    }
+  }
+
+  /* On paper the rows are closer together, so the balance sheet and the
+     cash flow statement of a quarter fit on one page. */
   @media print {
     .investor-reports-statement {
-      font-size: 9.5pt;
+      font-size: 9pt;
+    }
+
+    .investor-reports-statement th,
+    .investor-reports-statement td {
+      padding-top: 0.125rem;
+      padding-bottom: 0.125rem;
+    }
+
+    .investor-reports-statement-row.is-heading th {
+      padding-top: var(--space-2);
+    }
+
+    .investor-reports-statement-row.is-total th,
+    .investor-reports-statement-row.is-total td {
+      padding-top: var(--space-1);
+      padding-bottom: var(--space-1);
     }
 
     .investor-reports-statement-row {

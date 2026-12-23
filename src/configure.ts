@@ -175,7 +175,7 @@ export function authorize(action: InvestorReportsAction): void {
   }
 
   if (settle(hooks.authorize(action)) !== true) {
-    throw new ForbiddenError("You do not have access to this.");
+    throw new ForbiddenError();
   }
 }
 
