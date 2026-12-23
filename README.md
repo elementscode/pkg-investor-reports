@@ -10,7 +10,7 @@ headline numbers.
 
 ## Integration
 
-Each block below is copied from the `saas` reference app, where the build
+Each block below is copied from the `saas` scaffold, where the build
 type checks it.
 
 ### Install
@@ -20,7 +20,7 @@ elements install @elements/investor-reports
 ```
 
 The package reads a quarter's statements and headline numbers through two
-hooks, so the app also needs packages that keep them. The `saas` app
+hooks, so the app also needs packages that keep them. The `saas` scaffold
 installs `@elements/accounting-ledger` for the statements, and
 `@elements/metrics-cash` and `@elements/metrics-saas` for the numbers.
 
@@ -108,7 +108,7 @@ app.route("/b/investors/cap-table", capTable);
 Each route is a wrapper page of the app: a folder with two files. `index.ts`
 calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
 the app's layout and the package's template. The founder's reports page of
-the `saas` app is below, with the title the app's menu gives the page. The
+the `saas` scaffold is below, with the title the app's menu gives the page. The
 other pages differ in the page's name: `report` (`Report`, `ReportData`),
 `cap-table` (`CapTable`, `CapTableData`) and `investor-home`
 (`InvestorHome`, `InvestorHomeData`). `shellFor`, `Shell`, `SiteLayout`, the
@@ -156,7 +156,7 @@ import { SiteLayout } from "#app/shared/templates/site-layout";
 ```
 
 The package's `load` for the report page and the investor home allows a
-reader with the `Read` action, which the `saas` app gives to finance and to
+reader with the `Read` action, which the `saas` scaffold gives to finance and to
 investors. The investor's two pages are for investors alone, so their routes
 ask for the investor role before they call `load`. `requireInvestor` and
 `currentViewer` are the app's own functions.
@@ -200,14 +200,14 @@ are not in the menu of the business application.
 
 `statements` connects the package to `@elements/accounting-ledger`. It
 returns the income statement, the balance sheet and the cash flow statement
-of a quarter. `reportStatements` of the `saas` app, in
+of a quarter. `reportStatements` of the `saas` scaffold, in
 `app/shared/investors/statements.ts`, calls the ledger's `incomeStatement`,
 `balanceSheet` and `cashFlow` functions and returns their figures as the
 package's `FinancialStatements` type. "Statements" below has the type.
 
 `numbers` connects the package to `@elements/metrics-cash` and
 `@elements/metrics-saas`. It returns the headline numbers of a quarter. The
-function below is from `app/shared/investors/numbers.ts` of the `saas` app.
+function below is from `app/shared/investors/numbers.ts` of the `saas` scaffold.
 `cashByMonth` is the app's function that the cash metrics also read.
 
 ```ts app/shared/investors/numbers.ts
@@ -262,7 +262,7 @@ export function reportNumbers(quarter: Quarter): ReportNumbers {
 package uses to find the holder a reader is. `users` returns the users the
 cap table page offers to link a holder to. The package passes `authorize` an
 `InvestorReportsAction` and allows the action only when the hook returns
-`true`. The three functions below are from the `saas` app. `FINANCE` and
+`true`. The three functions below are from the `saas` scaffold. `FINANCE` and
 `INVESTOR` are the app's lists of role names, `["employee", "finance"]` and
 `["investor"]`.
 
@@ -317,7 +317,7 @@ report, with what the email about the report says, and exports the body of
 that email as a template. The app wraps the body in an `@email` template of
 its own and sends it from a job. A job scheduled in the hook is a row of the
 publishing transaction, so the email is sent only for a report that is
-published. The template and the job below are from the `saas` app. `Layout`
+published. The template and the job below are from the `saas` scaffold. `Layout`
 and `layoutData` are the email layout of `@elements/email`, and `sendOnce`
 and `emailOf` are the app's own functions: `sendOnce` calls `email.send`
 with a key, so a job that runs twice sends one email.
@@ -514,7 +514,7 @@ published report, and the app sends it.
   report, for an app that sends the email again.
 
 The app writes the `@email` template and chooses who receives it. "Hooks" in
-"Integration" has the template and the job of the `saas` app.
+"Integration" has the template and the job of the `saas` scaffold.
 
 `onPublished` runs inside the transaction that publishes the report. A job
 scheduled in it is a row of that transaction, so the email is sent only when
