@@ -1507,6 +1507,26 @@ test("investor-reports", () => {
     equal(expected.includes(`/x-report/${published.id}`), true);
   });
 
+  test("with a null capTable link the reports page has no cap table button, and with an address it has", () => {
+    setUp();
+
+    const data = loadReports(NO_PARAMS, RES);
+    const without = new ReportsPage({
+      data,
+      links: { report: (id) => `/x-report/${id}`, capTable: null },
+    }).toHtml();
+    const linked = new ReportsPage({
+      data,
+      links: { report: (id) => `/x-report/${id}`, capTable: "/x-cap-table" },
+    }).toHtml();
+
+    equal(without.includes("Cap table"), false);
+    equal(without.includes("x-cap-table"), false);
+    equal(without.includes("Draft "), true);
+    equal(linked.includes("Cap table"), true);
+    equal(hrefsOf(linked).includes("/x-cap-table"), true);
+  });
+
   test("every link of the page of one report to a page of the app comes from its links", async () => {
     setUp();
 

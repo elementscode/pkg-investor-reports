@@ -51,11 +51,12 @@ export interface ReportsData {
  * The links of the founder's reports page, which the app's wrapper template
  * passes as `links`. report returns the address the app routes the page of
  * one report at, for the report with the id. capTable is the address of
- * the cap table page.
+ * the cap table page, or null in an app that does not route the cap table
+ * page, and the reports page then has no "Cap table" button.
  */
 export interface ReportsLinks {
   report: (id: string) => string;
-  capTable: string;
+  capTable: string | null;
 }
 
 /* The draft the `edit` query names, or undefined when it names no draft. */

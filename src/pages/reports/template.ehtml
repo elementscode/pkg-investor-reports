@@ -123,7 +123,14 @@ function listed(
       title={data.title}
       description="One report a quarter: the financial statements, the cap table and your update."
     >
-      <ButtonLink slot="actions" variant="outline" href={links.capTable}>Cap table</ButtonLink>
+      <ButtonLink
+        e:if={links.capTable !== null}
+        slot="actions"
+        variant="outline"
+        href={links.capTable ?? ""}
+      >
+        Cap table
+      </ButtonLink>
       <Button
         e:for={quarter of data.toDraft}
         slot="actions"
