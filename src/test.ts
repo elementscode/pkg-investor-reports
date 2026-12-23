@@ -1069,7 +1069,7 @@ test("investor-reports", () => {
     const stored = findReport(draft.id) as Report;
 
     equal(JSON.stringify(reportContent(stored)), before);
-    equal(reportContent(stored).numbers.runway, { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30" });
+    equal(reportContent(stored).numbers.runway, { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30", isShort: false });
     equal(reportContent(stored).statements.income.current.revenue[0].cents, 11700000);
     equal(reportContent(stored).capTable.totalShares, 10000000);
     equal(reportContent(stored).capTable.classes.length, 3);

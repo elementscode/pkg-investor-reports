@@ -133,8 +133,8 @@ and an amount below zero in parentheses: `(1,234.56)`.
 ## The Headline Numbers
 
 `ReportNumbers` is what the `numbers` hook returns: `asOf`, `currency`,
-`cashCents`, `netBurnCents`, `runway` (`Burning` with `months` and
-`runsOutOn`, or `NotBurning`), `mrrCents`, `mrrGrowthRate`, `payingCustomers`
+`cashCents`, `netBurnCents`, `runway` (`Burning` with `months`, `runsOutOn`
+and `isShort`, or `NotBurning`), `mrrCents`, `mrrGrowthRate`, `payingCustomers`
 and `customerChurnRate`. `netBurnCents`, `runway`, `mrrGrowthRate` and
 `customerChurnRate` are null when the app cannot work them out, such as a
 burn before the first complete month. A card shows a null number as a dash

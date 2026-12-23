@@ -20,7 +20,7 @@ export function burningNumbers(quarter: Quarter): ReportNumbers {
     currency: "USD",
     cashCents: 60000000,
     netBurnCents: 10000000,
-    runway: { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30" },
+    runway: { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30", isShort: false },
     mrrCents: 4200000,
     mrrGrowthRate: 0.2,
     payingCustomers: 140,

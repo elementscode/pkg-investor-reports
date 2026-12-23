@@ -68,9 +68,14 @@ export enum RunwayState {
   NotBurning = "notBurning",
 }
 
-/** How long the cash lasts. A company that is not burning has no number of months and no day. */
+/**
+ * How long the cash lasts. A company that is not burning has no number of
+ * months and no day. isShort is true when the app counts the runway as
+ * short, which the report draws as bad news. The app decides it, so the
+ * report and the app's own runway page use one rule.
+ */
 export type ReportRunway =
-  | { state: RunwayState.Burning; months: number; runsOutOn: Day }
+  | { state: RunwayState.Burning; months: number; runsOutOn: Day; isShort: boolean }
   | { state: RunwayState.NotBurning };
 
 /**

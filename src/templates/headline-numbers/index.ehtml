@@ -5,9 +5,6 @@ import { ReportNumbers, RunwayState } from "../../models";
 
 type Tone = "good" | "bad" | "neutral";
 
-/* A runway shorter than this many months is drawn as bad news. */
-const SHORT_RUNWAY_MONTHS = 6;
-
 /* What a card shows for a number that is not known. The line under it says why. */
 const UNKNOWN = "–";
 
@@ -80,7 +77,7 @@ function runwayTone(numbers: ReportNumbers): Tone {
     return "good";
   }
 
-  return runway.months < SHORT_RUNWAY_MONTHS ? "bad" : "neutral";
+  return runway.isShort ? "bad" : "neutral";
 }
 
 function growthChange(numbers: ReportNumbers): string {
