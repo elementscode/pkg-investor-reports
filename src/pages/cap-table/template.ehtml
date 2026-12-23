@@ -1,7 +1,6 @@
 import "./style.css";
 import type { CapTableData } from "./index";
 import { redirect } from "@elements/app";
-import { Alert } from "@elements/ui/alert";
 import { Button, ButtonLink } from "@elements/ui/button";
 import { Field } from "@elements/ui/field";
 import { FormRow, FormSection } from "@elements/ui/form-section";
@@ -149,7 +148,10 @@ function canAddHolding(data: CapTableData): boolean {
       <ButtonLink slot="actions" variant="outline" href={data.reportsPath}>Reports</ButtonLink>
     </PageHeader>
 
-    <Alert e:if={state.error !== ""} variant="danger" title="Not saved" description={state.error} />
+    <!-- The refusal of the last save. The line is always there, so a refusal moves nothing on the page. -->
+    <p class="investor-reports-cap-table-error" role="alert">
+      {state.error === "" ? "" : `Not saved. ${state.error}`}
+    </p>
 
     <CapTableView e:if={data.capTable.totalShares > 0} capTable={data.capTable} />
 

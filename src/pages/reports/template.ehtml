@@ -17,12 +17,18 @@ import { publishDraft, saveReportUpdate, startReport } from "../../rpc";
 import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
 
-/** What the page keeps while the founder writes: the text, and the refusal of the last save if any. */
+/**
+ * What the page keeps while the founder writes: the text, the refusal of
+ * the last save if any, whether a publish is running, and whether the draft
+ * was published from this page.
+ */
 interface Editor {
   text: string;
   saved: boolean;
   error: string;
   startError: string;
+  publishing: boolean;
+  published: boolean;
 }
 
 /* Starts the report of a quarter, then loads the page again with that draft to edit. */
@@ -57,15 +63,31 @@ function save(id: string, editor: Editor): void {
   }
 }
 
-/* Saves the update and publishes the report, then opens it as investors see it. */
+/*
+ * Saves the update and publishes the report, then opens it as investors
+ * see it. A second press while the first is running does nothing. The page
+ * is put in its published state before the browser leaves, so a person who
+ * comes back to it finds no editor for a report that can no longer change.
+ */
 async function publish(data: ReportsData, id: string, editor: Editor): Promise<void> {
+  if (editor.publishing) {
+    return;
+  }
+
+  editor.publishing = true;
   editor.error = "";
 
   try {
     await publishDraft(id, editor.text);
-    redirect(`${data.reportsPath}/${id}`);
+    editor.published = true;
   } catch (e) {
     editor.error = (e as Error).message;
+  } finally {
+    editor.publishing = false;
+  }
+
+  if (editor.published) {
+    redirect(`${data.reportsPath}/${id}`);
   }
 }
 
@@ -90,6 +112,8 @@ function listed(
     saved: false,
     error: "",
     startError: "",
+    publishing: false,
+    published: false,
   },
 )>
   <div class="investor-reports stack is-xl">
@@ -116,7 +140,7 @@ function listed(
     />
 
     <Card
-      e:if={data.draft !== null}
+      e:if={data.draft !== null && !editor.published}
       title={`${data.draft!.name} draft`}
       description="A draft reads the books and the cap table as they are now. Publishing stores a copy and shows the report to investors."
     >
@@ -146,8 +170,10 @@ function listed(
           <Alert e:if={editor.error !== ""} variant="danger" title="Not saved" description={editor.error} />
 
           <FormFooter>
-            <Button variant="primary" onclick={() => publish(data, data.draft!.id, editor)}>Publish</Button>
-            <Button variant="outline" onclick={() => save(data.draft!.id, editor)}>
+            <Button variant="primary" loading={editor.publishing} onclick={() => publish(data, data.draft!.id, editor)}>
+              Publish
+            </Button>
+            <Button variant="outline" class="investor-reports-save" onclick={() => save(data.draft!.id, editor)}>
               {editor.saved ? "Saved" : "Save"}
             </Button>
             <Button variant="outline" onclick={() => addHeadings(editor)}>Add headings</Button>

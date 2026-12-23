@@ -11,6 +11,12 @@
     --form-section-fields: 44rem;
   }
 
+  /* The Save button reads Saved after a save. It is as wide as the longer
+     word from the start, so the buttons beside it do not move. */
+  .investor-reports-save {
+    min-width: 4.75rem;
+  }
+
   /* The sentences that say what does not tie. */
   .investor-reports-problems {
     display: grid;
