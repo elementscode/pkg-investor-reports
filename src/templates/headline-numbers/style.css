@@ -1,21 +1,10 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* The four numbers in one row, and two rows of two on a narrow screen. */
-  .investor-reports-numbers {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  @media (max-width: 60rem) {
-    .investor-reports-numbers {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
-    }
-  }
-
-  /* On paper the four numbers are one row. */
+  /* On a screen the four numbers are laid out by the stat-cards class of
+     @elements/ui. On paper they are one row. */
   @media print {
     .investor-reports-numbers {
       grid-template-columns: repeat(4, minmax(0, 1fr));

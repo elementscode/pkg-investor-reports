@@ -10,7 +10,7 @@ import { test, equal, db } from "@elements/app";
 import { configure } from "./configure";
 import { burningNumbers, tiedStatements } from "./fixtures";
 import { Quarter, ReportStatus } from "./models";
-import { draftReport, findReport, listPublishedReports, publishReport } from "./services";
+import { draftReport, findReport, pageReports, publishReport } from "./services";
 
 const QUARTER: Quarter = { year: 1999, quarter: 1 };
 
@@ -49,7 +49,7 @@ test("a throw from onPublished leaves the report a draft with no snapshot", asyn
   equal(findReport(draft.id)?.status, ReportStatus.Draft);
   equal(findReport(draft.id)?.publishedAt, null);
   equal(findReport(draft.id)?.snapshot, null);
-  equal(listPublishedReports().some((report) => report.id === draft.id), false);
+  equal(pageReports(1, ReportStatus.Published).reports.some((report) => report.id === draft.id), false);
 
   cleanUp();
 });

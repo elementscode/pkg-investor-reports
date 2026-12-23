@@ -59,24 +59,26 @@ export interface Quarter {
   quarter: number;
 }
 
-/** Whether the company is spending its cash or adding to it. */
-export enum RunwayState {
-  /** Cash goes down on average, so it runs out on a day. */
-  Burning = "burning",
-
-  /** Cash grows or stays level on average, so it does not run out. */
-  NotBurning = "notBurning",
-}
+/** Whether a runway is good news, bad news or neither. The values are the tones of a StatCard. */
+export type RunwayTone = "good" | "bad" | "neutral";
 
 /**
- * How long the cash lasts. A company that is not burning has no number of
- * months and no day. isShort is true when the app counts the runway as
- * short, which the report draws as bad news. The app decides it, so the
- * report and the app's own runway page use one rule.
+ * How long the cash lasts, in the words the app gives. The report draws
+ * the three values as they are and writes no sentence about a runway
+ * itself, so the report and the app's own runway page say the same thing.
+ * A runway that is not known has words that say so, such as "No month
+ * yet", and is never written as zero months.
  */
-export type ReportRunway =
-  | { state: RunwayState.Burning; months: number; runsOutOn: Day; isShort: boolean }
-  | { state: RunwayState.NotBurning };
+export interface ReportRunway {
+  /** The runway as a card's number: "14.2 months" or "Not burning". */
+  value: string;
+
+  /** The sentence under the number, such as "Cash runs out on Feb 22, 2028". */
+  detail: string;
+
+  /** How the card is drawn: bad for a short runway, good for cash that is not going down. */
+  tone: RunwayTone;
+}
 
 /**
  * The headline numbers of a report, as the app's `numbers` hook returns
@@ -98,8 +100,8 @@ export interface ReportNumbers {
    */
   netBurnCents: number | null;
 
-  /** How long the cash lasts. Null when the burn is not known. */
-  runway: ReportRunway | null;
+  /** How long the cash lasts, in the app's words. */
+  runway: ReportRunway;
 
   /** Monthly recurring revenue at the end of asOf. */
   mrrCents: number;
@@ -360,7 +362,7 @@ export interface OwnHolding {
 }
 
 /** The version of the form a snapshot is stored in. It goes up when ReportSnapshot changes. */
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 /** What a published report stores: the report as of publication. */
 export interface ReportSnapshot {
@@ -388,6 +390,82 @@ export interface Report {
 
   /** The report as of publication. Null for a draft. */
   snapshot: ReportSnapshot | null;
+}
+
+/**
+ * What the email about a published report says. The `onPublished` hook is
+ * given it, the app passes it to its own `@email` template, and
+ * `<ReportPublishedBody>` draws it. reportPublishedData() returns it for a
+ * published report.
+ */
+export interface ReportPublishedData {
+  reportId: string;
+
+  /** The company option. "" when the app set none. */
+  company: string;
+
+  /** The quarter in words: "Q3 2026". */
+  name: string;
+
+  /** The subject of the email, which `<ReportPublishedBody>` also draws as its heading. */
+  subject: string;
+
+  /** The UTC day the report was published. */
+  publishedOn: Day;
+
+  /**
+   * Where an investor reads the report: `${investorPath}/reports/${id}`.
+   * It starts at the root of the app, and the build of an email writes the
+   * app's address in front of it.
+   */
+  url: string;
+}
+
+/** One page of reports. total is the count of the reports on every page together. */
+export interface ReportsPage {
+  reports: Report[];
+  total: number;
+
+  /** The page that was read, counted from 1. */
+  page: number;
+  pageSize: number;
+}
+
+/** A holding with the names of its holder and its share class, as the cap table page lists it. */
+export interface HoldingRow extends Holding {
+  holderName: string;
+  shareClassName: string;
+}
+
+/** One page of holdings. total is the count of the holdings on every page together. */
+export interface HoldingsPage {
+  holdings: HoldingRow[];
+  total: number;
+
+  /** The page that was read, counted from 1. */
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * The URL of one page of a list that an app routes at a path. Page 1 is
+ * the path with no `page`. edit is the id of the draft being edited on the
+ * founder's reports page, which the URL keeps, or "" for none.
+ */
+export function pageUrl(path: string, page: number, edit: string = ""): string {
+  const query = new URLSearchParams();
+
+  if (edit !== "") {
+    query.set("edit", edit);
+  }
+
+  if (page > 1) {
+    query.set("page", String(page));
+  }
+
+  const text = query.toString();
+
+  return text === "" ? path : `${path}?${text}`;
 }
 
 /** The headings the editor offers to start an update with. */

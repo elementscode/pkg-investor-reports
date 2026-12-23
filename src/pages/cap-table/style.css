@@ -1,19 +1,8 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* The fields of a form in columns that wrap, with its button level with the inputs. */
-  .investor-reports-form {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    align-items: end;
-    gap: var(--space-4);
-    max-width: 62rem;
-  }
-
-  .investor-reports-form > button {
-    justify-self: start;
-  }
-
   /* The shares of a holding, typed in its row of the table. */
   .investor-reports-shares-input {
     width: 9rem;
@@ -25,10 +14,5 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
-  }
-
-  .investor-reports-hint {
-    margin: 0;
-    color: var(--ink-soft);
   }
 }

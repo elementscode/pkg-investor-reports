@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
@@ -5,14 +7,6 @@
   .investor-reports-report {
     max-width: 54rem;
     margin-inline: auto;
-  }
-
-  /* The link back and the print button, over the title. */
-  .investor-reports-report-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
   }
 
   /* The period a statement covers, under its name. */
@@ -55,7 +49,8 @@
       font-size: 10.5pt;
     }
 
-    .investor-reports-report-actions {
+    .investor-reports-report .page-header-nav,
+    .investor-reports-report .page-header-actions {
       display: none;
     }
 

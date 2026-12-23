@@ -25,6 +25,7 @@
       "./templates/*": "./src/templates/*/index.ehtml",
       "./pages/*": "./src/pages/*/index.ts",
       "./pages/*/template": "./src/pages/*/template.ehtml",
+      "./emails/*/template": "./src/emails/*/template.ehtml",
     },
   },
 

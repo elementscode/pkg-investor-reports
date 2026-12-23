@@ -1,12 +1,20 @@
 import { Request, Response } from "@elements/app";
 import { authorize, investorReportsOptions } from "../../configure";
-import { InvestorReportsAction, Quarter, ReportStatus, quartersToDraft } from "../../models";
+import {
+  InvestorReportsAction,
+  Quarter,
+  Report,
+  ReportStatus,
+  quarterBefore,
+  quarterOf,
+  quartersToDraft,
+} from "../../models";
 import { ReportListItem, ReportRow, currentReader, listItemOf, rowFor, storedListItemOf } from "../../rows";
-import { listReports, today } from "../../services";
+import { findReport, findReportOfQuarter, newestDraft, pageReports, today } from "../../services";
 
 /** What the founder's reports page shows, as its load function returns it. */
 export interface ReportsData {
-  /** The page's title, for the app's <title>. */
+  /** The page's title, for the app's <title> and the page's heading. */
   title: string;
 
   /** Where the app routes this page: `${path}/reports`. One report is at `${reportsPath}/${id}`. */
@@ -16,11 +24,23 @@ export interface ReportsData {
   capTablePath: string;
 
   /**
-   * Every report, the newest quarter first. A published report has its
-   * stored numbers. A draft has numbers only when it is the draft being
-   * edited, because a draft's numbers are read from the books.
+   * One page of the reports, the newest quarter first. A published report
+   * has its stored numbers. A draft has numbers only when it is the draft
+   * being edited, because a draft's numbers are read from the books.
    */
   reports: ReportListItem[];
+
+  /** The count of the reports on every page together. */
+  total: number;
+
+  /** The page that was read, counted from 1, from the `page` query. */
+  page: number;
+
+  /** The most reports on one page. */
+  pageSize: number;
+
+  /** The `edit` query when it names a draft, or "". The links to the other pages keep it. */
+  edit: string;
 
   /**
    * The draft being edited, with its update to write and what does not
@@ -33,11 +53,36 @@ export interface ReportsData {
   toDraft: Quarter[];
 }
 
+/* The draft the `edit` query names, or undefined when it names no draft. */
+function draftNamed(id: string): Report | undefined {
+  const report = id === "" ? undefined : findReport(id);
+
+  return report && report.status === ReportStatus.Draft ? report : undefined;
+}
+
+/* This quarter and the one before, the newer first, less those that have a report. */
+function quartersWithNoReport(): Quarter[] {
+  const day = today();
+  const current = quarterOf(day);
+  const existing: Quarter[] = [];
+
+  for (const quarter of [current, quarterBefore(current)]) {
+    const report = findReportOfQuarter(quarter);
+
+    if (report) {
+      existing.push(report);
+    }
+  }
+
+  return quartersToDraft(day, existing);
+}
+
 /**
- * Loads the founder's reports page: every report, the one draft being
- * edited with its live numbers, and the quarters that have no report
- * yet. The app's numbers and statements hooks run once, for that draft.
- * It has a route's signature, so an app's route passes its own req and res.
+ * Loads the founder's reports page: one page of the reports, the one
+ * draft being edited with its live numbers, and the quarters that have no
+ * report yet. It reads `page` and `edit` from the query string. The app's
+ * numbers and statements hooks run once, for that draft. It has a route's
+ * signature, so an app's route passes its own req and res.
  *
  * @server
  */
@@ -45,18 +90,23 @@ export default function load(req: Request, res: Response): ReportsData {
   authorize(InvestorReportsAction.Manage);
 
   const options = investorReportsOptions();
-  const reports = listReports();
-  const drafts = reports.filter((report) => report.status === ReportStatus.Draft);
-  const wanted = String(req.query?.edit ?? "");
-  const editing = drafts.find((report) => report.id === wanted) ?? drafts[0];
+  const listed = pageReports(Number(req.query?.page) || 1);
+  const named = draftNamed(String(req.query?.edit ?? ""));
+  const editing = named ?? newestDraft();
   const draft = editing ? rowFor(editing, currentReader()) : null;
 
   return {
     title: "Investor Reports",
     reportsPath: `${options.path}/reports`,
     capTablePath: `${options.path}/cap-table`,
-    reports: reports.map((report) => (draft && report.id === draft.id ? listItemOf(draft) : storedListItemOf(report))),
+    reports: listed.reports.map((report) => {
+      return draft && report.id === draft.id ? listItemOf(draft) : storedListItemOf(report);
+    }),
+    total: listed.total,
+    page: listed.page,
+    pageSize: listed.pageSize,
+    edit: named ? named.id : "",
     draft,
-    toDraft: quartersToDraft(today(), reports),
+    toDraft: quartersWithNoReport(),
   };
 }

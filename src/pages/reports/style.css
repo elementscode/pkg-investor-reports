@@ -1,18 +1,14 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* A draft: its numbers, what does not tie, and the update to write. */
+  /* A draft: its numbers, what does not tie, and the update to write. The
+     update's field is as wide as an update is drawn on a report. */
   .investor-reports-editor {
     display: grid;
     gap: var(--space-5);
-  }
-
-  /* Publish, Save, Add headings and Preview under the update. */
-  .investor-reports-editor-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
+    --form-section-fields: 44rem;
   }
 
   /* The sentences that say what does not tie. */

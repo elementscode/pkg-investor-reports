@@ -1,12 +1,9 @@
 import "./style.css";
 import { StatCard } from "@elements/ui/stat-card";
-import { count, dayName, money, percent, signedPercent } from "../../format";
-import { ReportNumbers, RunwayState } from "../../models";
+import { count, money, percent, signedPercent } from "../../format";
+import type { ReportNumbers } from "../../models";
 
 type Tone = "good" | "bad" | "neutral";
-
-/* What a card shows for a number that is not known. The line under it says why. */
-const UNKNOWN = "–";
 
 /* The line under the cash number: what cash did in an average month. */
 function burnChange(numbers: ReportNumbers): string {
@@ -37,49 +34,6 @@ function burnTone(numbers: ReportNumbers): Tone {
   return burn < 0 ? "good" : "bad";
 }
 
-/* The runway number: months of cash, that cash is not going down, or a dash when it is not known. */
-function runwayValue(numbers: ReportNumbers): string {
-  const runway = numbers.runway;
-
-  if (runway === null) {
-    return UNKNOWN;
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return "Not burning";
-  }
-
-  return runway.months === 1 ? "1 month" : `${runway.months} months`;
-}
-
-function runwayChange(numbers: ReportNumbers): string {
-  const runway = numbers.runway;
-
-  if (runway === null) {
-    return "Not known yet: no complete month";
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return "Cash is not going down";
-  }
-
-  return `Cash runs out on ${dayName(runway.runsOutOn)}`;
-}
-
-function runwayTone(numbers: ReportNumbers): Tone {
-  const runway = numbers.runway;
-
-  if (runway === null) {
-    return "neutral";
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return "good";
-  }
-
-  return runway.isShort ? "bad" : "neutral";
-}
-
 function growthChange(numbers: ReportNumbers): string {
   if (numbers.mrrGrowthRate === null) {
     return "Growth is not known: no revenue the quarter before";
@@ -108,13 +62,14 @@ function churnNote(numbers: ReportNumbers): string {
 /**
  * The four headline numbers of a report: cash, runway, recurring revenue
  * and paying customers. `numbers` is a report's numbers, or the numbers
- * of the quarter that is running. A number that is not known is drawn as
- * a dash with the reason under it, never as zero.
+ * of the quarter that is running. The runway's number, sentence and tone
+ * are the app's, drawn as they are. A burn, a growth or a churn that is
+ * not known is written as not known, never as zero.
  */
 <HeadlineNumbers (
   numbers: ReportNumbers,
 )>
-  <div class="investor-reports-numbers">
+  <div class="stat-cards investor-reports-numbers">
     <StatCard
       label="Cash"
       value={money(numbers.cashCents, numbers.currency)}
@@ -124,9 +79,9 @@ function churnNote(numbers: ReportNumbers): string {
 
     <StatCard
       label="Runway"
-      value={runwayValue(numbers)}
-      change={runwayChange(numbers)}
-      tone={runwayTone(numbers)}
+      value={numbers.runway.value}
+      change={numbers.runway.detail}
+      tone={numbers.runway.tone}
     />
 
     <StatCard

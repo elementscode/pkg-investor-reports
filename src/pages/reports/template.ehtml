@@ -5,12 +5,14 @@ import { Alert } from "@elements/ui/alert";
 import { Badge } from "@elements/ui/badge";
 import { Button, ButtonLink } from "@elements/ui/button";
 import { Card, CardContent } from "@elements/ui/card";
-import { Empty } from "@elements/ui/empty";
 import { Field } from "@elements/ui/field";
+import { FormFooter, FormSection } from "@elements/ui/form-section";
+import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
 import { count, dayName, money } from "../../format";
-import { Quarter, ReportStatus, quarterName, startingHeadings } from "../../models";
+import { Quarter, ReportStatus, pageUrl, quarterName, startingHeadings } from "../../models";
 import { publishDraft, saveReportUpdate, startReport } from "../../rpc";
 import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
@@ -30,7 +32,7 @@ function start(data: ReportsData, quarter: Quarter, editor: Editor): void {
   try {
     const report = startReport(quarter);
 
-    redirect(`${data.reportsPath}?edit=${report.id}`);
+    redirect(pageUrl(data.reportsPath, 1, report.id));
   } catch (e) {
     editor.startError = (e as Error).message;
   }
@@ -68,14 +70,17 @@ async function publish(data: ReportsData, id: string, editor: Editor): Promise<v
 }
 
 /* A number of a report in the list, or a dash for a draft whose numbers the list did not read. */
-function listed(report: ReportListItem, write: (numbers: NonNullable<ReportListItem["numbers"]>) => string): string {
+function listed(
+  report: ReportListItem,
+  write: (numbers: NonNullable<ReportListItem["numbers"]>) => string,
+): string {
   return report.numbers === null ? "–" : write(report.numbers);
 }
 
 /**
  * The whole content of the founder's reports page: a button that starts
  * the report of a quarter with no report, the draft being edited with its
- * live numbers and its update to write, and the list of every report.
+ * live numbers and its update to write, and one page of the reports.
  * data is what the page's load function returns.
  */
 <Reports (
@@ -88,60 +93,80 @@ function listed(report: ReportListItem, write: (numbers: NonNullable<ReportListI
   },
 )>
   <div class="investor-reports stack is-xl">
-    <header class="cluster is-lg justify-between items-end">
-      <div class="stack is-xs">
-        <h1>Investor Reports</h1>
-        <p class="lede">One report a quarter: the financial statements, the cap table and your update.</p>
-      </div>
+    <PageHeader
+      title={data.title}
+      description="One report a quarter: the financial statements, the cap table and your update."
+    >
+      <ButtonLink slot="actions" variant="outline" href={data.capTablePath}>Cap table</ButtonLink>
+      <Button
+        e:for={quarter of data.toDraft}
+        slot="actions"
+        variant="primary"
+        onclick={() => start(data, quarter, editor)}
+      >
+        Draft {quarterName(quarter)}
+      </Button>
+    </PageHeader>
 
-      <div class="cluster is-sm">
-        <Button e:for={quarter of data.toDraft} variant="primary" onclick={() => start(data, quarter, editor)}>
-          Draft {quarterName(quarter)}
-        </Button>
-      </div>
-    </header>
+    <Alert
+      e:if={editor.startError !== ""}
+      variant="danger"
+      title="The report was not started"
+      description={editor.startError}
+    />
 
-    <Alert e:if={editor.startError !== ""} variant="danger" title="The report was not started" description={editor.startError} />
-
-    <Card e:if={data.draft !== null}
-          title={`${data.draft!.name} draft`}
-          description="A draft reads the books and the cap table as they are now. Publishing stores a copy and shows the report to investors.">
+    <Card
+      e:if={data.draft !== null}
+      title={`${data.draft!.name} draft`}
+      description="A draft reads the books and the cap table as they are now. Publishing stores a copy and shows the report to investors."
+    >
       <CardContent>
         <div class="investor-reports-editor">
           <HeadlineNumbers numbers={data.draft!.numbers} />
 
-          <Alert e:if={data.draft!.problems.length > 0} variant="danger" title="The statements do not tie, so this report cannot be published">
+          <Alert
+            e:if={data.draft!.problems.length > 0}
+            variant="danger"
+            title="The statements do not tie, so this report cannot be published"
+          >
             <ul class="investor-reports-problems">
               <li e:for={problem of data.draft!.problems.map((text, id) => ({ id, text }))}>{problem.text}</li>
             </ul>
           </Alert>
 
-          <Field label="Update" description="Markdown: ## for a heading, - for a list, **bold**, [a link](https://example.com).">
-            <Textarea value={editor.text} rows={10} oninput={() => editor.saved = false} />
-          </Field>
+          <FormSection>
+            <Field
+              label="Update"
+              description="Markdown: ## for a heading, - for a list, **bold**, [a link](https://example.com)."
+            >
+              <Textarea value={editor.text} rows={10} oninput={() => editor.saved = false} />
+            </Field>
+          </FormSection>
 
           <Alert e:if={editor.error !== ""} variant="danger" title="Not saved" description={editor.error} />
 
-          <div class="investor-reports-editor-actions">
+          <FormFooter>
             <Button variant="primary" onclick={() => publish(data, data.draft!.id, editor)}>Publish</Button>
-            <Button variant="outline" onclick={() => save(data.draft!.id, editor)}>{editor.saved ? "Saved" : "Save"}</Button>
+            <Button variant="outline" onclick={() => save(data.draft!.id, editor)}>
+              {editor.saved ? "Saved" : "Save"}
+            </Button>
             <Button variant="outline" onclick={() => addHeadings(editor)}>Add headings</Button>
-            <a class="link-action" href={`${data.reportsPath}/${data.draft!.id}`}>Preview</a>
-          </div>
+            <ButtonLink variant="ghost" href={`${data.reportsPath}/${data.draft!.id}`}>Preview</ButtonLink>
+          </FormFooter>
         </div>
       </CardContent>
     </Card>
 
-    <section class="stack is-md">
-      <div class="cluster is-md justify-between items-end">
-        <h2>Reports</h2>
-        <ButtonLink variant="outline" size="sm" href={data.capTablePath}>Cap table</ButtonLink>
-      </div>
-
-      <Empty e:if={data.reports.length === 0} variant="outline" class="flex-none"
-             title="No reports yet." description="Draft a quarter to start one." />
-
-      <Table e:if={data.reports.length > 0} label="Investor reports">
+    <TableFrame
+      title="Reports"
+      page={data.page}
+      pageSize={data.pageSize}
+      total={data.total}
+      href={(page: number) => pageUrl(data.reportsPath, page, data.edit)}
+      emptyTitle="No reports yet."
+      emptyDescription="Draft a quarter to start one."
+    >
+      <Table label="Investor reports">
         <table>
           <thead>
             <tr>
@@ -162,17 +187,24 @@ function listed(report: ReportListItem, write: (numbers: NonNullable<ReportListI
                 <Badge e:else variant="warning">Draft</Badge>
               </TableCell>
               <TableCell>{dayName(report.publishedOn)}</TableCell>
-              <TableCell align="end">{listed(report, (numbers) => money(numbers.mrrCents, numbers.currency))}</TableCell>
-              <TableCell align="end">{listed(report, (numbers) => money(numbers.cashCents, numbers.currency))}</TableCell>
+              <TableCell align="end">
+                {listed(report, (numbers) => money(numbers.mrrCents, numbers.currency))}
+              </TableCell>
+              <TableCell align="end">
+                {listed(report, (numbers) => money(numbers.cashCents, numbers.currency))}
+              </TableCell>
               <TableCell align="end">{listed(report, (numbers) => count(numbers.payingCustomers))}</TableCell>
               <TableCell align="end">
-                <a e:if={report.status === ReportStatus.Draft && report.id !== data.draft?.id}
-                   class="link-action" href={`${data.reportsPath}?edit=${report.id}`}>Edit</a>
+                <a
+                  e:if={report.status === ReportStatus.Draft && report.id !== data.draft?.id}
+                  class="link-action"
+                  href={pageUrl(data.reportsPath, data.page, report.id)}
+                >Edit</a>
               </TableCell>
             </tr>
           </tbody>
         </table>
       </Table>
-    </section>
+    </TableFrame>
   </div>
 </Reports>

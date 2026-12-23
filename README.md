@@ -70,7 +70,7 @@ investorReports.configure(config.investorReports, {
   statements: reportStatements,
   currentUserId: () => currentUser()?.id ?? null,
   users: investorUsers,
-  onPublished: (report) => queueReportEmail(report),
+  onPublished: (data) => new SendReportPublishedJob(data).schedule(),
 });
 ```
 
@@ -92,7 +92,7 @@ Hooks. The package waits for each hook, so a hook can query the database.
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | Returns the income statement, the balance sheet and the cash flow statement of a quarter from the app's books. |
 | `currentUserId` | `() => string \| null \| Promise<string \| null>` | Returns the id of the signed-in user. The package finds the holder whose `userId` is that id. |
 | `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | Returns the users the cap table page offers to link a holder to. |
-| `onPublished` | `(report: Report) => unknown` | Called when a report is published, inside the database transaction that publishes it. A throw leaves the report a draft. |
+| `onPublished` | `(data: ReportPublishedData) => unknown` | Called when a report is published, inside the database transaction that publishes it, with what the email about the report says. The app sends the email (see "The Published Email"). A throw leaves the report a draft. |
 
 | `InvestorReportsAction` | Guards |
 |---|---|
@@ -133,12 +133,79 @@ and an amount below zero in parentheses: `(1,234.56)`.
 ## The Headline Numbers
 
 `ReportNumbers` is what the `numbers` hook returns: `asOf`, `currency`,
-`cashCents`, `netBurnCents`, `runway` (`Burning` with `months`, `runsOutOn`
-and `isShort`, or `NotBurning`), `mrrCents`, `mrrGrowthRate`, `payingCustomers`
-and `customerChurnRate`. `netBurnCents`, `runway`, `mrrGrowthRate` and
+`cashCents`, `netBurnCents`, `runway`, `mrrCents`, `mrrGrowthRate`,
+`payingCustomers` and `customerChurnRate`. `netBurnCents`, `mrrGrowthRate` and
 `customerChurnRate` are null when the app cannot work them out, such as a
-burn before the first complete month. A card shows a null number as a dash
-with the reason under it. No code writes 0 for a number that is not known.
+burn before the first complete month. A card writes under a null number that
+the number is not known. No code writes 0 for a number that is not known.
+
+`runway` is a `ReportRunway`: `{ value, detail, tone }`. `value` is the
+number the Runway card shows, such as `"14.2 months"` or `"Not burning"`.
+`detail` is the sentence under the number, such as
+`"Cash runs out on Feb 22, 2028"`. `tone` is `"good"`, `"bad"` or
+`"neutral"`. The app passes the three values and the report draws them as
+they are, so the report and the app's own runway page say the same words. An
+app that installs `@elements/metrics-cash` returns
+`metricsCash.runwayTextOf(summary.runway, currency)`, which also has the
+words for a runway that is not known.
+
+## The Published Email
+
+The package sends no email. It exports the body of the email about a
+published report, and the app sends it.
+
+- `@elements/investor-reports/emails/published/template` exports
+  `<ReportPublishedBody>`, which takes `data: ReportPublishedData`. It has no
+  `<html>`: a heading, one sentence on what the report holds, and the link to
+  the report.
+- `ReportPublishedData` is `{ reportId, company, name, subject, publishedOn,
+  url }`. `name` is the quarter, `"Q3 2026"`. `subject` is
+  `"<company> Q3 2026 Investor Report"`. `url` is
+  `<investorPath>/reports/<id>`.
+- `onPublished(data)` is called with that data when a report is published.
+- `reportPublishedData(report)` returns the same data for a published
+  report, for an app that sends the email again.
+
+The app writes the `@email` template and chooses who receives it:
+
+```ehtml
+// app/emails/report-published/index.ehtml
+import "./style.css";
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import { ReportPublishedBody } from "@elements/investor-reports/emails/published/template";
+
+/** @email */
+<html (data: ReportPublishedData)>
+  <body class="email report-published">
+    <div class="email-wrap">
+      <ReportPublishedBody {data} />
+    </div>
+  </body>
+</html>
+```
+
+```ts
+// app/jobs/send-report-published.ts
+import { Job, email } from "@elements/app";
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import ReportPublishedEmail from "#app/emails/report-published";
+import { investorEmails } from "#app/shared/investors/users";
+
+export class SendReportPublishedJob extends Job<ReportPublishedData> {
+  run() {
+    email({
+      to: investorEmails(),
+      subject: this.fields.subject,
+      body: new ReportPublishedEmail({ data: this.fields }),
+    });
+  }
+}
+```
+
+`onPublished` runs inside the transaction that publishes the report. A job
+scheduled in it is a row of that transaction, so the email is sent only when
+the report is published. `email()` called in the hook itself sends before
+the transaction commits.
 
 ## The Cap Table
 
@@ -172,8 +239,9 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 
 | Function | What it does |
 |---|---|
-| `listReports()` | Every report, the newest quarter first. |
-| `listPublishedReports()` | The published reports, the newest quarter first. |
+| `pageReports(page?, status?, pageSize?)` | One page of the reports, the newest quarter first: `{ reports, total, page, pageSize }`. With `ReportStatus.Published`, the reports an investor reads. A page holds `PAGE_SIZE` (25) rows unless `pageSize` says otherwise. |
+| `newestDraft()` | The draft of the newest quarter that has one, or undefined. |
+| `reportPublishedData(report)` | What the email about a published report says. A draft is refused. |
 | `findReport(id)` | The report with an id, or undefined. |
 | `findReportOfQuarter(quarter)` | The report of a quarter, or undefined. |
 | `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. |
@@ -183,6 +251,8 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 | `reportContent(report)` | The snapshot of a published report, or `liveSnapshot` for a draft. |
 | `statementProblems(statements)` | The sentences for what does not tie. |
 | `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. |
+| `pageHoldings(page?, pageSize?)` | One page of the holdings, the oldest issue first, each with `holderName` and `shareClassName`: `{ holdings, total, page, pageSize }`. |
+| `pageUrl(path, page, edit?)` | The URL of one page of a list, exported from `./models`. |
 | `addShareClass(input)`, `addHolder(input)` | Add a share class or a holder. A name that is taken is refused. |
 | `saveHolding(input)` | Adds a holding, or with an `id` changes that holding. |
 | `deleteHolding(id)` | Deletes a holding. |
@@ -205,15 +275,21 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 | `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text` |
 | `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
 | `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
+| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>` | `data` |
 
 ## Pages
 
 | Folder | Tag | Data type | Route in an app | `load` checks |
 |---|---|---|---|---|
-| `pages/reports` | `<Reports>` | `ReportsData` | `<path>/reports` | `Manage`. The `edit` query names the draft to edit. |
+| `pages/reports` | `<Reports>` | `ReportsData` | `<path>/reports` | `Manage`. The `edit` query names the draft to edit, and `page` the page of the list. |
 | `pages/report` | `<Report>` | `ReportData` | `<path>/reports/:id` and `<investorPath>/reports/:id` | `Read`. A draft is not found without `Manage`. |
-| `pages/cap-table` | `<CapTable>` | `CapTableData` | `<path>/cap-table` | `Manage` |
-| `pages/investor-home` | `<InvestorHome>` | `InvestorHomeData` | `<investorPath>` | `Read` |
+| `pages/cap-table` | `<CapTable>` | `CapTableData` | `<path>/cap-table` | `Manage`. The `page` query names the page of the holdings. |
+| `pages/investor-home` | `<InvestorHome>` | `InvestorHomeData` | `<investorPath>` | `Read`. The `page` query names the page of the published reports. |
+
+Each list reads one page of 25 rows from the database, and the links to the
+other pages keep the `page` in the URL. The heading of each page is the
+`title` its `load` returns. An app that names a page differently in its menu
+sets `data.title` in its route before it renders the template.
 
 The reports page reads the books for one draft: the draft being edited. The
 list shows the stored numbers of each published report.

@@ -3,6 +3,7 @@ import type { ReportData } from "./index";
 import { Alert } from "@elements/ui/alert";
 import { Badge } from "@elements/ui/badge";
 import { Button } from "@elements/ui/button";
+import { PageHeader } from "@elements/ui/page-header";
 import { dayName } from "../../format";
 import { ReportStatus } from "../../models";
 import type { ReportRow } from "../../rows";
@@ -36,19 +37,16 @@ function printReport(): void {
   data: ReportData,
 )>
   <article class="investor-reports investor-reports-report stack is-xl">
-    <div class="investor-reports-report-actions">
-      <a class="link-action" href={data.backPath}>← All reports</a>
-      <Button variant="outline" size="sm" onclick={printReport}>Print</Button>
-    </div>
-
-    <header class="stack is-xs">
-      <p e:if={data.company !== ""} class="eyebrow">{data.company}</p>
-      <div class="cluster is-md items-center">
-        <h1>{data.title}</h1>
-        <Badge e:if={data.report.status === ReportStatus.Draft} variant="warning">Draft</Badge>
-      </div>
-      <p class="lede">{dateLine(data.report)}</p>
-    </header>
+    <PageHeader
+      label={data.company}
+      title={data.title}
+      description={dateLine(data.report)}
+      backHref={data.backPath}
+      backText="All reports"
+    >
+      <Badge e:if={data.report.status === ReportStatus.Draft} slot="badge" variant="warning">Draft</Badge>
+      <Button slot="actions" variant="outline" size="sm" onclick={printReport}>Print</Button>
+    </PageHeader>
 
     <HeadlineNumbers numbers={data.report.numbers} />
 

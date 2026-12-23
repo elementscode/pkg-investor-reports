@@ -3,13 +3,15 @@ import type { CapTableData } from "./index";
 import { redirect } from "@elements/app";
 import { Alert } from "@elements/ui/alert";
 import { Button, ButtonLink } from "@elements/ui/button";
-import { Empty } from "@elements/ui/empty";
 import { Field } from "@elements/ui/field";
+import { FormRow, FormSection } from "@elements/ui/form-section";
 import { Input } from "@elements/ui/input";
 import { NativeSelect } from "@elements/ui/native-select";
+import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { TableFrame } from "@elements/ui/table-frame";
 import { dayName } from "../../format";
-import { HolderKind, Holding, ShareClassKind, microsOf, priceOf } from "../../models";
+import { HolderKind, HoldingRow, ShareClassKind, microsOf, pageUrl, priceOf } from "../../models";
 import { createHolder, createShareClass, removeHolding, saveCapTableHolding } from "../../rpc";
 import { CapTableView } from "../../templates/cap-table-view";
 
@@ -17,7 +19,9 @@ import { CapTableView } from "../../templates/cap-table-view";
 interface HoldingForm {
   id: string;
   holderId: string;
+  holderName: string;
   shareClassId: string;
+  shareClassName: string;
   shares: string;
   issuedOn: string;
   pricePerShare: string;
@@ -31,11 +35,13 @@ interface CapTableState {
   error: string;
 }
 
-function formOf(holding: Holding): HoldingForm {
+function formOf(holding: HoldingRow): HoldingForm {
   return {
     id: holding.id,
     holderId: holding.holderId,
+    holderName: holding.holderName,
     shareClassId: holding.shareClassId,
+    shareClassName: holding.shareClassName,
     shares: String(holding.shares),
     issuedOn: holding.issuedOn ?? "",
     pricePerShare: holding.pricePerShareMicros === null ? "" : priceOf(holding.pricePerShareMicros),
@@ -57,7 +63,9 @@ function initialState(data: CapTableData): CapTableState {
     holding: {
       id: "",
       holderId: data.holders[0]?.id ?? "",
+      holderName: "",
       shareClassId: data.classes[0]?.id ?? "",
+      shareClassName: "",
       shares: "",
       issuedOn: "",
       pricePerShare: "",
@@ -68,23 +76,22 @@ function initialState(data: CapTableData): CapTableState {
   };
 }
 
-/* The name of the row with an id in a list of named rows, or "". */
-function nameOf(rows: { id: string; name: string }[], id: string): string {
-  return rows.find((row) => row.id === id)?.name ?? "";
-}
-
 /* Typed shares as a number: "1,000,000" is 1000000. Text that is not a number is NaN, which the server refuses. */
 function sharesOf(text: string): number {
   return Number(text.replaceAll(",", "").trim() || "NaN");
 }
 
-/* Runs one change. When it is saved the page is loaded again with the new cap table, and a refusal is shown. */
-async function change(data: CapTableData, state: CapTableState, run: () => unknown | Promise<unknown>): Promise<void> {
+/* Runs one change. When it is saved the same page of holdings is loaded again, and a refusal is shown. */
+async function change(
+  data: CapTableData,
+  state: CapTableState,
+  run: () => unknown | Promise<unknown>,
+): Promise<void> {
   state.error = "";
 
   try {
     await run();
-    redirect(data.capTablePath);
+    redirect(pageUrl(data.capTablePath, data.page));
   } catch (e) {
     state.error = (e as Error).message;
   }
@@ -119,35 +126,42 @@ function addShareClass(data: CapTableData, state: CapTableState): void {
   });
 }
 
+/* True when a holding can be added: it needs a holder and a share class to choose. */
+function canAddHolding(data: CapTableData): boolean {
+  return data.holders.length > 0 && data.classes.length > 0;
+}
+
 /**
- * The whole content of the cap table page: the cap table, every holding
- * with its shares to change, and the forms that add a holding, a holder
- * and a share class. data is what the page's load function returns.
+ * The whole content of the cap table page: the cap table, one page of the
+ * holdings with their shares to change, and the forms that add a holding,
+ * a holder and a share class. data is what the page's load function
+ * returns.
  */
 <CapTable (
   data: CapTableData,
   private state: CapTableState = initialState(data),
 )>
   <div class="investor-reports stack is-xl">
-    <header class="cluster is-lg justify-between items-end">
-      <div class="stack is-xs">
-        <h1>Cap Table</h1>
-        <p class="lede">Who holds the company's shares. A report stores a copy of this table when it is published.</p>
-      </div>
-
-      <ButtonLink variant="outline" size="sm" href={data.reportsPath}>Reports</ButtonLink>
-    </header>
+    <PageHeader
+      title={data.title}
+      description="Who holds the company's shares. A report stores a copy of this table when it is published."
+    >
+      <ButtonLink slot="actions" variant="outline" href={data.reportsPath}>Reports</ButtonLink>
+    </PageHeader>
 
     <Alert e:if={state.error !== ""} variant="danger" title="Not saved" description={state.error} />
 
-    <Empty e:if={data.capTable.totalShares === 0} variant="outline" class="flex-none"
-           title="No shares yet." description="Add a share class and a holder, then add a holding." />
-
     <CapTableView e:if={data.capTable.totalShares > 0} capTable={data.capTable} />
 
-    <section e:if={state.rows.length > 0} class="stack is-md">
-      <h2>Holdings</h2>
-
+    <TableFrame
+      title="Holdings"
+      page={data.page}
+      pageSize={data.pageSize}
+      total={data.total}
+      href={(page: number) => pageUrl(data.capTablePath, page)}
+      emptyTitle="No shares yet."
+      emptyDescription="Add a share class and a holder, then add a holding."
+    >
       <Table label="Holdings">
         <table>
           <thead>
@@ -162,97 +176,112 @@ function addShareClass(data: CapTableData, state: CapTableState): void {
           </thead>
           <tbody>
             <tr e:for={row of state.rows}>
-              <TableCell>{nameOf(data.holders, row.holderId)}</TableCell>
-              <TableCell>{nameOf(data.classes, row.shareClassId)}</TableCell>
+              <TableCell>{row.holderName}</TableCell>
+              <TableCell>{row.shareClassName}</TableCell>
               <TableCell>{dayName(row.issuedOn)}</TableCell>
               <TableCell align="end">{row.pricePerShare}</TableCell>
               <TableCell align="end">
-                <Input class="investor-reports-shares-input" value={row.shares} inputmode="numeric" aria-label="Shares" />
+                <Input
+                  class="investor-reports-shares-input"
+                  value={row.shares}
+                  inputmode="numeric"
+                  aria-label="Shares"
+                />
               </TableCell>
               <TableCell align="end">
                 <div class="investor-reports-row-actions">
                   <Button variant="outline" size="sm" onclick={() => saveHolding(data, state, row)}>Save</Button>
-                  <Button variant="ghost" size="sm" onclick={() => change(data, state, () => removeHolding(row.id))}>Remove</Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onclick={() => change(data, state, () => removeHolding(row.id))}
+                  >
+                    Remove
+                  </Button>
                 </div>
               </TableCell>
             </tr>
           </tbody>
         </table>
       </Table>
-    </section>
+    </TableFrame>
 
-    <section class="stack is-md">
-      <h2>Add a Holding</h2>
+    <FormSection
+      e:if={!canAddHolding(data)}
+      title="Add a Holding"
+      description="A holding needs a holder and a share class. Add them below first."
+    />
 
-      <p e:if={data.holders.length === 0 || data.classes.length === 0} class="investor-reports-hint">
-        A holding needs a holder and a share class. Add them below first.
-      </p>
+    <form e:else onsubmit={() => saveHolding(data, state, state.holding)}>
+      <FormSection title="Add a Holding">
+        <FormRow>
+          <Field label="Holder">
+            <NativeSelect value={state.holding.holderId}>
+              <option e:for={holder of data.holders} value={holder.id}>{holder.name}</option>
+            </NativeSelect>
+          </Field>
+          <Field label="Share class">
+            <NativeSelect value={state.holding.shareClassId}>
+              <option e:for={each of data.classes} value={each.id}>{each.name}</option>
+            </NativeSelect>
+          </Field>
+        </FormRow>
+        <FormRow>
+          <Field label="Shares">
+            <Input value={state.holding.shares} inputmode="numeric" required />
+          </Field>
+          <Field label="Issued">
+            <Input type="date" value={state.holding.issuedOn} />
+          </Field>
+          <Field label="Price per share">
+            <Input value={state.holding.pricePerShare} inputmode="decimal" placeholder="0.0001" />
+          </Field>
+        </FormRow>
+        <Button slot="footer" type="submit" variant="primary">Add holding</Button>
+      </FormSection>
+    </form>
 
-      <form e:else class="investor-reports-form" onsubmit={() => saveHolding(data, state, state.holding)}>
-        <Field label="Holder">
-          <NativeSelect value={state.holding.holderId}>
-            <option e:for={holder of data.holders} value={holder.id}>{holder.name}</option>
-          </NativeSelect>
-        </Field>
-        <Field label="Share class">
-          <NativeSelect value={state.holding.shareClassId}>
-            <option e:for={each of data.classes} value={each.id}>{each.name}</option>
-          </NativeSelect>
-        </Field>
-        <Field label="Shares">
-          <Input value={state.holding.shares} inputmode="numeric" required />
-        </Field>
-        <Field label="Issued">
-          <Input type="date" value={state.holding.issuedOn} />
-        </Field>
-        <Field label="Price per share">
-          <Input value={state.holding.pricePerShare} inputmode="decimal" placeholder="0.0001" />
-        </Field>
-        <Button type="submit" variant="primary">Add holding</Button>
-      </form>
-    </section>
-
-    <section class="stack is-md">
-      <h2>Add a Holder</h2>
-
-      <form class="investor-reports-form" onsubmit={() => addHolder(data, state)}>
-        <Field label="Name">
-          <Input value={state.holder.name} required />
-        </Field>
-        <Field label="Kind">
-          <NativeSelect value={state.holder.kind}>
-            <option value={HolderKind.Founder}>Founder</option>
-            <option value={HolderKind.Investor}>Investor</option>
-            <option value={HolderKind.Employee}>Employee</option>
-            <option value={HolderKind.Pool}>Option pool</option>
-          </NativeSelect>
-        </Field>
+    <form onsubmit={() => addHolder(data, state)}>
+      <FormSection title="Add a Holder">
+        <FormRow>
+          <Field label="Name">
+            <Input value={state.holder.name} required />
+          </Field>
+          <Field label="Kind">
+            <NativeSelect value={state.holder.kind}>
+              <option value={HolderKind.Founder}>Founder</option>
+              <option value={HolderKind.Investor}>Investor</option>
+              <option value={HolderKind.Employee}>Employee</option>
+              <option value={HolderKind.Pool}>Option pool</option>
+            </NativeSelect>
+          </Field>
+        </FormRow>
         <Field e:if={data.users.length > 0} label="Signs in as">
           <NativeSelect value={state.holder.userId}>
             <option value="">Nobody</option>
             <option e:for={user of data.users} value={user.id}>{user.name}</option>
           </NativeSelect>
         </Field>
-        <Button type="submit" variant="primary">Add holder</Button>
-      </form>
-    </section>
+        <Button slot="footer" type="submit" variant="primary">Add holder</Button>
+      </FormSection>
+    </form>
 
-    <section class="stack is-md">
-      <h2>Add a Share Class</h2>
-
-      <form class="investor-reports-form" onsubmit={() => addShareClass(data, state)}>
-        <Field label="Name">
-          <Input value={state.shareClass.name} required placeholder="Series A Preferred" />
-        </Field>
-        <Field label="Kind">
-          <NativeSelect value={state.shareClass.kind}>
-            <option value={ShareClassKind.Common}>Common</option>
-            <option value={ShareClassKind.Preferred}>Preferred</option>
-            <option value={ShareClassKind.OptionPool}>Option pool</option>
-          </NativeSelect>
-        </Field>
-        <Button type="submit" variant="primary">Add share class</Button>
-      </form>
-    </section>
+    <form onsubmit={() => addShareClass(data, state)}>
+      <FormSection title="Add a Share Class">
+        <FormRow>
+          <Field label="Name">
+            <Input value={state.shareClass.name} required placeholder="Series A Preferred" />
+          </Field>
+          <Field label="Kind">
+            <NativeSelect value={state.shareClass.kind}>
+              <option value={ShareClassKind.Common}>Common</option>
+              <option value={ShareClassKind.Preferred}>Preferred</option>
+              <option value={ShareClassKind.OptionPool}>Option pool</option>
+            </NativeSelect>
+          </Field>
+        </FormRow>
+        <Button slot="footer" type="submit" variant="primary">Add share class</Button>
+      </FormSection>
+    </form>
   </div>
 </CapTable>

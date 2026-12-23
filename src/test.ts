@@ -1,6 +1,7 @@
 import { Request, Response, db, test, equal } from "@elements/app";
 import { capTableOf, ownHoldingsOf } from "./cap-table";
 import { InvestorReportsHooks, InvestorReportsOptions, configure } from "./configure";
+import { ReportPublishedBody } from "./emails/published/template";
 import { burningNumbers, growingNumbers, tiedStatements, untiedBalanceSheet, untiedCashFlow } from "./fixtures";
 import { amount, sharePercent } from "./format";
 import { BlockKind, blocksOf, spansOf } from "./markdown";
@@ -12,8 +13,8 @@ import {
   InvestorReportsAction,
   Quarter,
   Report,
+  ReportPublishedData,
   ReportStatus,
-  RunwayState,
   ShareClass,
   ShareClassKind,
   firstDayOfQuarter,
@@ -53,10 +54,12 @@ import {
   draftReport,
   findReport,
   listHoldings,
-  listPublishedReports,
-  listReports,
+  newestDraft,
+  pageHoldings,
+  pageReports,
   publishReport,
   reportContent,
+  reportPublishedData,
   saveHolding,
   saveUpdate,
 } from "./services";
@@ -100,7 +103,7 @@ function setUp(more: InvestorReportsHooks = {}, options: InvestorReportsOptions 
  * so that one is not counted.
  */
 function reportCount(): number {
-  return listReports().filter((report) => report.year !== 1999).length;
+  return pageReports(1, null, 1000).reports.filter((report) => report.year !== 1999).length;
 }
 
 /* The rows of a list without the report of Q1 1999, for the same reason. */
@@ -636,21 +639,30 @@ test("investor-reports", () => {
     equal(await errorNameOf(() => loadReports(NO_PARAMS, RES)), "ForbiddenError");
   });
 
-  test("a burn and a runway that are not known are a dash with the reason, never zero", async () => {
+  test("a burn that is not known is written with the reason, and the runway is the app's words", async () => {
+    const unknownRunway = { value: "No month yet", detail: "Runway is known when a month ends", tone: "neutral" as const };
+
     setUp({
-      numbers: (quarter) => ({ ...burningNumbers(quarter), netBurnCents: null, runway: null, mrrGrowthRate: null, customerChurnRate: null }),
+      numbers: (quarter) => ({
+        ...burningNumbers(quarter),
+        netBurnCents: null,
+        runway: unknownRunway,
+        mrrGrowthRate: null,
+        customerChurnRate: null,
+      }),
     });
 
     const draft = draftReport(Q1);
     const published = await publishReport(draft.id);
 
     equal(published.snapshot?.numbers.netBurnCents, null);
-    equal(published.snapshot?.numbers.runway, null);
+    equal(published.snapshot?.numbers.runway, unknownRunway);
 
     const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES) }).toHtml();
 
     equal(page.includes("Burn is not known yet: no complete month"), true);
-    equal(page.includes("Not known yet: no complete month"), true);
+    equal(page.includes("No month yet"), true);
+    equal(page.includes("Runway is known when a month ends"), true);
     equal(page.includes("Growth is not known: no revenue the quarter before"), true);
     equal(page.includes("Churn is not known yet"), true);
     equal(page.includes("$0"), false);
@@ -867,7 +879,7 @@ test("investor-reports", () => {
     equal(await errorNameOf(() => publishDraft(draft.id, "Text")), "ValidationError");
     equal(findReport(draft.id)?.status, ReportStatus.Draft);
     equal(findReport(draft.id)?.snapshot, null);
-    equal(listPublishedReports().length, 0);
+    equal(pageReports(1, ReportStatus.Published).total, 0);
   });
 
   test("a report whose cash flow does not tie is not published, and the refusal names the identity", async () => {
@@ -1069,7 +1081,11 @@ test("investor-reports", () => {
     const stored = findReport(draft.id) as Report;
 
     equal(JSON.stringify(reportContent(stored)), before);
-    equal(reportContent(stored).numbers.runway, { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30", isShort: false });
+    equal(reportContent(stored).numbers.runway, {
+      value: "6 months",
+      detail: "Cash runs out on Sep 30, 2026",
+      tone: "neutral",
+    });
     equal(reportContent(stored).statements.income.current.revenue[0].cents, 11700000);
     equal(reportContent(stored).capTable.totalShares, 10000000);
     equal(reportContent(stored).capTable.classes.length, 3);
@@ -1085,26 +1101,100 @@ test("investor-reports", () => {
     equal(findReport(draft.id)?.updateText, "## Highlights\n\nRevenue grew 20%.");
   });
 
-  test("onPublished is called once with the published report, in the publishing transaction", async () => {
-    const seen: Report[] = [];
+  test("onPublished is called once with what the email says, in the publishing transaction", async () => {
+    const seen: ReportPublishedData[] = [];
     let storedStatusInHook = "";
 
-    setUp({
-      onPublished: (report) => {
-        seen.push(report);
-        storedStatusInHook = findReport(report.id)?.status ?? "";
+    setUp(
+      {
+        onPublished: (data) => {
+          seen.push(data);
+          storedStatusInHook = findReport(data.reportId)?.status ?? "";
+        },
       },
-    });
+      { company: "Northwind", investorPath: "/in" },
+    );
 
     const draft = draftReport(Q1);
+    const published = await publishReport(draft.id, new Date("2026-04-14T15:00:00Z"));
 
-    await publishReport(draft.id);
     await publishReport(draft.id);
 
     equal(seen.length, 1);
-    equal(seen[0].id, draft.id);
-    equal(seen[0].status, ReportStatus.Published);
     equal(storedStatusInHook, ReportStatus.Published);
+    equal(seen[0], {
+      reportId: draft.id,
+      company: "Northwind",
+      name: "Q1 2026",
+      subject: "Northwind Q1 2026 Investor Report",
+      publishedOn: "2026-04-14",
+      url: `/in/reports/${draft.id}`,
+    });
+    equal(reportPublishedData(published), seen[0]);
+
+    const body = new ReportPublishedBody({ data: seen[0] }).toHtml();
+
+    equal(body.includes("Northwind Q1 2026 Investor Report"), true);
+    equal(body.includes(`/in/reports/${draft.id}`), true);
+    equal(body.includes("<html"), false);
+  });
+
+  test("the data of the published email has no company in its subject when the app set none", async () => {
+    setUp();
+
+    const published = await publishReport(draftReport(Q1).id);
+
+    equal(reportPublishedData(published).subject, "Q1 2026 Investor Report");
+  });
+
+  test("the data of the published email is refused for a draft", async () => {
+    setUp();
+
+    const draft = draftReport(Q1);
+
+    equal(await errorNameOf(() => reportPublishedData(draft)), "ValidationError");
+  });
+
+  test("the reports are read a page at a time, the newest quarter first", async () => {
+    setUp();
+
+    const first = draftReport(Q1);
+    const second = draftReport(Q2);
+
+    await publishReport(first.id);
+
+    const pageOne = pageReports(1, null, 1);
+    const pageTwo = pageReports(2, null, 1);
+
+    equal(pageOne.reports.map((report) => report.id), [second.id]);
+    equal(pageTwo.reports.map((report) => report.id), [first.id]);
+    equal(pageOne.total >= 2, true);
+
+    // A page after the last one reads the last one.
+    equal(pageReports(99, ReportStatus.Published, 1).page, 1);
+    equal(pageReports(1, ReportStatus.Published).reports.map((report) => report.id), [first.id]);
+    equal(newestDraft()?.id, second.id);
+  });
+
+  test("the holdings are read a page at a time with the names of their holder and class", () => {
+    setUp();
+
+    const common = addShareClass({ name: "Common", kind: ShareClassKind.Common });
+    const ada = addHolder({ name: "Ada Founder", kind: HolderKind.Founder });
+
+    saveHolding({ holderId: ada.id, shareClassId: common.id, shares: 100, issuedOn: "2020-01-01" });
+    saveHolding({ holderId: ada.id, shareClassId: common.id, shares: 200, issuedOn: "2021-01-01" });
+    saveHolding({ holderId: ada.id, shareClassId: common.id, shares: 300 });
+
+    const pageOne = pageHoldings(1, 2);
+    const pageTwo = pageHoldings(2, 2);
+
+    equal(pageOne.total, 3);
+    equal(pageOne.holdings.map((holding) => holding.shares), [100, 200]);
+    equal(pageTwo.holdings.map((holding) => holding.shares), [300]);
+    equal(pageOne.holdings[0].holderName, "Ada Founder");
+    equal(pageOne.holdings[0].shareClassName, "Common");
+    equal(pageHoldings(9, 2).page, 2);
   });
 
   test("publishDraft saves the update and publishes in one call", async () => {
@@ -1298,7 +1388,7 @@ test("investor-reports", () => {
 
     equal(page.includes(`/in/reports/${published.id}`), true);
     equal(page.includes(draft.id), false);
-    equal(page.includes("Published Apr 14, 2026"), true);
+    equal(page.includes("Apr 14, 2026"), true);
     equal(page.includes("$720,000"), true);
   });
 

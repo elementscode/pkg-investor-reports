@@ -1,0 +1,19 @@
+import type { ReportPublishedData } from "../../models";
+
+/**
+ * The content of the email an investor gets when a report is published:
+ * a heading, what the report holds, and the link to read it. It has no
+ * `<html>`. The app's `@email` template draws it inside its own layout and
+ * sends it. `data` is what the `onPublished` hook is given, and what
+ * `reportPublishedData()` returns.
+ */
+<ReportPublishedBody (data: ReportPublishedData)>
+  <div class="investor-reports-published">
+    <h1>{data.subject}</h1>
+    <p>
+      The {data.name} report is published. It has the quarter's financial statements, the cap
+      table and a written update.
+    </p>
+    <p><a href={data.url}>Read the report</a></p>
+  </div>
+</ReportPublishedBody>

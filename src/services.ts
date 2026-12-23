@@ -1,18 +1,22 @@
 import { NotFoundError, Sql, ValidationError, db, sql } from "@elements/app";
 import { capTableOf } from "./cap-table";
-import { investorReportsHooks, numbersOf, settle, statementsOf } from "./configure";
+import { investorReportsOptions, numbersOf, reportPublished, statementsOf } from "./configure";
 import {
   CapTable,
   Day,
   Holder,
   HolderKind,
   Holding,
+  HoldingRow,
+  HoldingsPage,
   NewHolder,
   NewShareClass,
   Quarter,
   Report,
+  ReportPublishedData,
   ReportSnapshot,
   ReportStatus,
+  ReportsPage,
   SNAPSHOT_VERSION,
   SavedHolding,
   ShareClass,
@@ -71,7 +75,10 @@ const HOLDING: Sql = sql`
   pricePerShareMicros
 `;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How many rows one page of a list holds. */
+export const PAGE_SIZE = 25;
+
+const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -83,36 +90,68 @@ export function today(): Day {
   return new Date().toISOString().slice(0, 10);
 }
 
-/**
- * Every report, the newest quarter first.
- *
- * @server
- */
-export function listReports(): Report[] {
-  return db.query<Report>`
-    select ${REPORT}
-    from investorReports.reports
-    order by
-      year desc,
-      quarter desc
-  `.all();
+/* The page to read of a list: the page asked for, and no later than the last page that has rows. */
+function pageWithin(page: number, total: number, pageSize: number): number {
+  const asked = Number.isInteger(page) && page > 0 ? page : 1;
+  const last = Math.max(1, Math.ceil(total / pageSize));
+
+  return Math.min(asked, last);
 }
 
 /**
- * The published reports, the newest quarter first. These are the reports
- * an investor reads.
+ * One page of the reports, the newest quarter first. With a status, only
+ * the reports in that state: ReportStatus.Published reads the reports an
+ * investor reads. page is counted from 1, and a page after the last one
+ * reads the last one. A quarter has one report, so no two rows share a
+ * place in the order.
  *
  * @server
  */
-export function listPublishedReports(): Report[] {
-  return db.query<Report>`
+export function pageReports(
+  page: number = 1,
+  status: ReportStatus | null = null,
+  pageSize: number = PAGE_SIZE,
+): ReportsPage {
+  const counted = db.query<{ total: number }>`
+    select count(*)::int as total
+    from investorReports.reports
+    where (${status}::investorReports.reportStatus is null
+      or status = ${status}::investorReports.reportStatus)
+  `.firstOrThrow();
+
+  const read = pageWithin(page, counted.total, pageSize);
+
+  const reports = db.query<Report>`
     select ${REPORT}
     from investorReports.reports
-    where status = ${ReportStatus.Published}::investorReports.reportStatus
+    where (${status}::investorReports.reportStatus is null
+      or status = ${status}::investorReports.reportStatus)
     order by
       year desc,
       quarter desc
+    limit ${pageSize}
+    offset ${(read - 1) * pageSize}
   `.all();
+
+  return { reports, total: counted.total, page: read, pageSize };
+}
+
+/**
+ * The draft of the newest quarter that has one, or undefined when no
+ * report is a draft.
+ *
+ * @server
+ */
+export function newestDraft(): Report | undefined {
+  return db.query<Report>`
+    select ${REPORT}
+    from investorReports.reports
+    where status = ${ReportStatus.Draft}::investorReports.reportStatus
+    order by
+      year desc,
+      quarter desc
+    limit 1
+  `.first();
 }
 
 /**
@@ -298,14 +337,37 @@ export async function publishReport(id: string, publishedAt: Date = new Date()):
       return requireReport(id);
     }
 
-    const hook = investorReportsHooks().onPublished;
-
-    if (hook) {
-      settle(hook(published));
-    }
+    reportPublished(reportPublishedData(published));
 
     return published;
   });
+}
+
+/**
+ * What the email about a published report says: the data the
+ * `onPublished` hook is given and `<ReportPublishedBody>` draws. An app
+ * calls it to send the email of a report again. A draft is refused,
+ * because no investor can read it.
+ *
+ * @server
+ */
+export function reportPublishedData(report: Report): ReportPublishedData {
+  if (report.publishedAt === null) {
+    throw new ValidationError(`The ${quarterName(report)} report is not published.`);
+  }
+
+  const options = investorReportsOptions();
+  const name = quarterName(report);
+  const title = `${name} Investor Report`;
+
+  return {
+    reportId: report.id,
+    company: options.company,
+    name,
+    subject: options.company === "" ? title : `${options.company} ${title}`,
+    publishedOn: report.publishedAt.toISOString().slice(0, 10),
+    url: `${options.investorPath}/reports/${report.id}`,
+  };
 }
 
 /**
@@ -350,6 +412,50 @@ export function listHoldings(): Holding[] {
       createdAt,
       id
   `.all();
+}
+
+/**
+ * One page of the holdings with the names of their holder and share
+ * class, the oldest issue first. A holding with no day comes last. page is
+ * counted from 1, and a page after the last one reads the last one. The
+ * order ends in the holding's id, so no two rows share a place in it.
+ *
+ * @server
+ */
+export function pageHoldings(page: number = 1, pageSize: number = PAGE_SIZE): HoldingsPage {
+  const counted = db.query<{ total: number }>`
+    select count(*)::int as total
+    from investorReports.holdings
+  `.firstOrThrow();
+
+  const read = pageWithin(page, counted.total, pageSize);
+
+  const holdings = db.query<HoldingRow>`
+    select
+      holdings.id,
+      holdings.createdAt,
+      holdings.updatedAt,
+      holdings.holderId,
+      holdings.shareClassId,
+      holdings.shares,
+      holdings.issuedOn::text as issuedOn,
+      holdings.pricePerShareMicros,
+      holders.name as holderName,
+      shareClasses.name as shareClassName
+    from investorReports.holdings
+    join investorReports.holders
+      on holders.id = holdings.holderId
+    join investorReports.shareClasses
+      on shareClasses.id = holdings.shareClassId
+    order by
+      holdings.issuedOn nulls last,
+      holdings.createdAt,
+      holdings.id
+    limit ${pageSize}
+    offset ${(read - 1) * pageSize}
+  `.all();
+
+  return { holdings, total: counted.total, page: read, pageSize };
 }
 
 /**
@@ -433,22 +539,9 @@ export function addHolder(input: NewHolder): Holder {
     throw new ValidationError("The user to link is not a user id.");
   }
 
-  const taken = db.query<Holder>`
-    select ${HOLDER}
-    from investorReports.holders
-    where lower(name) = lower(${name})
-      or (${userId}::uuid is not null and userId = ${userId}::uuid)
-  `.first();
-
-  if (taken) {
-    throw new ValidationError(
-      taken.name.toLowerCase() === name.toLowerCase()
-        ? `There is already a holder named ${name}.`
-        : `That user is already linked to ${taken.name}.`,
-    );
-  }
-
-  return db.query<Holder>`
+  // The insert writes nothing when a holder has the name or the user, in
+  // the one statement, so two requests cannot both add it.
+  const added = db.query<Holder>`
     insert into investorReports.holders (
       name,
       kind,
@@ -458,8 +551,31 @@ export function addHolder(input: NewHolder): Holder {
       ${input.kind}::investorReports.holderKind,
       ${userId}::uuid
     )
+    on conflict do nothing
     returning ${HOLDER}
+  `.first();
+
+  if (added) {
+    return added;
+  }
+
+  const taken = db.query<Holder>`
+    select ${HOLDER}
+    from investorReports.holders
+    where lower(name) = lower(${name})
+  `.first();
+
+  if (taken) {
+    throw new ValidationError(`There is already a holder named ${name}.`);
+  }
+
+  const linked = db.query<Holder>`
+    select ${HOLDER}
+    from investorReports.holders
+    where userId = ${userId}::uuid
   `.firstOrThrow();
+
+  throw new ValidationError(`That user is already linked to ${linked.name}.`);
 }
 
 /* The fields of a holding, checked. Throws ValidationError for what is wrong. */

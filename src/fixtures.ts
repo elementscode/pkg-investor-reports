@@ -2,7 +2,6 @@ import {
   FinancialStatements,
   Quarter,
   ReportNumbers,
-  RunwayState,
   firstDayOfQuarter,
   lastDayOfQuarter,
   quarterName,
@@ -20,7 +19,7 @@ export function burningNumbers(quarter: Quarter): ReportNumbers {
     currency: "USD",
     cashCents: 60000000,
     netBurnCents: 10000000,
-    runway: { state: RunwayState.Burning, months: 6, runsOutOn: "2026-09-30", isShort: false },
+    runway: { value: "6 months", detail: "Cash runs out on Sep 30, 2026", tone: "neutral" },
     mrrCents: 4200000,
     mrrGrowthRate: 0.2,
     payingCustomers: 140,
@@ -34,7 +33,7 @@ export function growingNumbers(quarter: Quarter): ReportNumbers {
     ...burningNumbers(quarter),
     cashCents: 72000000,
     netBurnCents: -4000000,
-    runway: { state: RunwayState.NotBurning },
+    runway: { value: "Not burning", detail: "Cash is level, so it does not run out", tone: "good" },
   };
 }
 

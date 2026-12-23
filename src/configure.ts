@@ -5,8 +5,8 @@ import {
   HolderUser,
   InvestorReportsAction,
   Quarter,
-  Report,
   ReportNumbers,
+  ReportPublishedData,
 } from "./models";
 
 /**
@@ -83,9 +83,12 @@ export interface InvestorReportsHooks {
 
   /**
    * Called when a report is published, inside the database transaction
-   * that publishes it. A throw undoes the publication.
+   * that publishes it, with what the email about it says. The app builds
+   * its own `@email` template from the data, with the package's
+   * `<ReportPublishedBody>` inside, and sends it to its investors. The
+   * package waits for it, and a throw undoes the publication.
    */
-  onPublished?: (report: Report) => unknown;
+  onPublished?: (data: ReportPublishedData) => unknown;
 }
 
 const DEFAULTS: InvestorReportsSettings = {
@@ -110,7 +113,9 @@ function visibilityOf(value: string | undefined): CapTableVisibility {
       return CapTableVisibility.OwnOnly;
 
     default:
-      throw new Error(`@elements/investor-reports: capTableVisibility is "full" or "ownOnly", not "${value}".`);
+      throw new Error(
+        `@elements/investor-reports: capTableVisibility is "full" or "ownOnly", not "${value}".`,
+      );
   }
 }
 
@@ -136,45 +141,32 @@ export function investorReportsOptions(): InvestorReportsSettings {
   return options;
 }
 
-/** @server */
-export function investorReportsHooks(): InvestorReportsHooks {
-  return hooks;
-}
-
 /**
- * Returns the value of a hook that may be async. A hook the app passes can
- * query the database, and the build then makes it async. The build awaits
- * this call, so the functions that call hooks are written like the rest of
- * the package, without `await`.
- *
- * @redirect to=settleAsync
- */
-export function settle<T>(value: T | Promise<T>): T {
-  return value as T;
-}
-
-export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
-  return await value;
-}
-
-/**
- * Throws unless the app's `authorize` hook returns true for the action.
- * The hook's answer is waited for, so a hook that reads the user's roles
- * from the database refuses before anything is loaded. A hook that
- * returns false or nothing is refused with ForbiddenError, and an error
- * the hook throws, such as AuthError for a person who is not signed in,
- * is passed on unchanged.
+ * Throws a ForbiddenError unless the app's `authorize` hook returns true
+ * for the action. The package decides: a hook that returns false or
+ * nothing refuses, and so does no hook. The hook's answer is waited for,
+ * so a hook that reads the user's roles from the database refuses before
+ * anything is loaded or written. An error the hook throws, such as
+ * AuthError for a person who is not signed in, is passed on unchanged.
+ * The build sends each call to authorizeAsync and awaits it.
  *
  * @server
+ * @redirect to=authorizeAsync
  */
 export function authorize(action: InvestorReportsAction): void {
+  throw new Error("@elements/investor-reports: authorize() is called through authorizeAsync().");
+}
+
+/** @server */
+export async function authorizeAsync(action: InvestorReportsAction): Promise<void> {
   if (!hooks.authorize) {
     throw new ForbiddenError(
-      "@elements/investor-reports: pass an authorize function to investorReports.configure() to allow access.",
+      "@elements/investor-reports: pass an authorize function to investorReports.configure() " +
+        "to allow access.",
     );
   }
 
-  if (settle(hooks.authorize(action)) !== true) {
+  if ((await hooks.authorize(action)) !== true) {
     throw new ForbiddenError();
   }
 }
@@ -183,70 +175,138 @@ export function authorize(action: InvestorReportsAction): void {
  * Whether the current session may take an action: true only when the
  * app's `authorize` hook returns true for it. A page asks it to learn
  * whether the reader is the founder, after it has already checked that
- * the reader may read.
+ * the reader may read. The build sends each call to allowsAsync and
+ * awaits it.
  *
  * @server
+ * @redirect to=allowsAsync
  */
 export function allows(action: InvestorReportsAction): boolean {
-  try {
-    authorize(action);
-  } catch {
+  throw new Error("@elements/investor-reports: allows() is called through allowsAsync().");
+}
+
+/** @server */
+export async function allowsAsync(action: InvestorReportsAction): Promise<boolean> {
+  if (!hooks.authorize) {
     return false;
   }
 
-  return true;
+  try {
+    return (await hooks.authorize(action)) === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * The headline numbers of a quarter, from the app's `numbers` hook.
+ * The headline numbers of a quarter, from the app's `numbers` hook. The
+ * build sends each call to numbersOfAsync and awaits it.
  *
  * @server
+ * @redirect to=numbersOfAsync
  */
 export function numbersOf(quarter: Quarter): ReportNumbers {
+  throw new Error("@elements/investor-reports: numbersOf() is called through numbersOfAsync().");
+}
+
+/** @server */
+export async function numbersOfAsync(quarter: Quarter): Promise<ReportNumbers> {
   if (!hooks.numbers) {
-    throw new Error("@elements/investor-reports: pass a numbers function to investorReports.configure().");
+    throw new Error(
+      "@elements/investor-reports: pass a numbers function to investorReports.configure().",
+    );
   }
 
-  return settle(hooks.numbers(quarter));
+  return await hooks.numbers(quarter);
 }
 
 /**
- * The financial statements of a quarter, from the app's `statements` hook.
+ * The financial statements of a quarter, from the app's `statements`
+ * hook. The build sends each call to statementsOfAsync and awaits it.
  *
  * @server
+ * @redirect to=statementsOfAsync
  */
 export function statementsOf(quarter: Quarter): FinancialStatements {
+  throw new Error(
+    "@elements/investor-reports: statementsOf() is called through statementsOfAsync().",
+  );
+}
+
+/** @server */
+export async function statementsOfAsync(quarter: Quarter): Promise<FinancialStatements> {
   if (!hooks.statements) {
-    throw new Error("@elements/investor-reports: pass a statements function to investorReports.configure().");
+    throw new Error(
+      "@elements/investor-reports: pass a statements function to investorReports.configure().",
+    );
   }
 
-  return settle(hooks.statements(quarter));
+  return await hooks.statements(quarter);
 }
 
 /**
  * The id of the signed-in user from the app's `currentUserId` hook, or
- * null when the app passed none or nobody is signed in.
+ * null when the app passed none or nobody is signed in. The build sends
+ * each call to currentUserIdAsync and awaits it.
  *
  * @server
+ * @redirect to=currentUserIdAsync
  */
 export function currentUserId(): string | null {
+  throw new Error(
+    "@elements/investor-reports: currentUserId() is called through currentUserIdAsync().",
+  );
+}
+
+/** @server */
+export async function currentUserIdAsync(): Promise<string | null> {
   if (!hooks.currentUserId) {
     return null;
   }
 
-  return settle(hooks.currentUserId()) ?? null;
+  return (await hooks.currentUserId()) ?? null;
 }
 
 /**
  * The users a holder can be linked to, from the app's `users` hook, or
- * none when the app passed no hook.
+ * none when the app passed no hook. The build sends each call to
+ * holderUsersAsync and awaits it.
  *
  * @server
+ * @redirect to=holderUsersAsync
  */
 export function holderUsers(): HolderUser[] {
+  throw new Error("@elements/investor-reports: holderUsers() is called through holderUsersAsync().");
+}
+
+/** @server */
+export async function holderUsersAsync(): Promise<HolderUser[]> {
   if (!hooks.users) {
     return [];
   }
 
-  return settle(hooks.users());
+  return await hooks.users();
+}
+
+/**
+ * Calls the app's `onPublished` hook with what the email about a published
+ * report says, and waits for it. With no hook passed it does nothing. The
+ * build sends each call to reportPublishedAsync and awaits it.
+ *
+ * @server
+ * @redirect to=reportPublishedAsync
+ */
+export function reportPublished(data: ReportPublishedData): void {
+  throw new Error(
+    "@elements/investor-reports: reportPublished() is called through reportPublishedAsync().",
+  );
+}
+
+/** @server */
+export async function reportPublishedAsync(data: ReportPublishedData): Promise<void> {
+  if (!hooks.onPublished) {
+    return;
+  }
+
+  await hooks.onPublished(data);
 }
