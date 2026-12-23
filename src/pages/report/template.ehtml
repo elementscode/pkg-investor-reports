@@ -1,5 +1,5 @@
 import "./style.css";
-import type { ReportData } from "./index";
+import type { ReportData, ReportLinks } from "./index";
 import { Alert } from "@elements/ui/alert";
 import { Badge } from "@elements/ui/badge";
 import { Button } from "@elements/ui/button";
@@ -31,17 +31,19 @@ function printReport(): void {
  * The whole content of one report, as an investor reads it: the headline
  * numbers, the written update, the income statement, the balance sheet,
  * the cash flow statement and the cap table. data is what the page's
- * load function returns.
+ * load function returns. links is the address of the list of reports the
+ * link back leads to.
  */
 <Report (
   data: ReportData,
+  links: ReportLinks,
 )>
   <article class="investor-reports investor-reports-report stack is-xl">
     <PageHeader
       label={data.company}
       title={data.title}
       description={dateLine(data.report)}
-      backHref={data.backPath}
+      backHref={links.back}
       backText="All reports"
     >
       <Badge e:if={data.report.status === ReportStatus.Draft} slot="badge" variant="warning">Draft</Badge>

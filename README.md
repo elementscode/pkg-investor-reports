@@ -10,8 +10,8 @@ headline numbers.
 
 ## Integration
 
-Each block below is copied from the `saas` scaffold, where the build
-type checks it.
+Each block below is a file an app adds, or a part of one. A name that
+starts with `#app/` is a file of the app's own.
 
 ### Install
 
@@ -28,22 +28,19 @@ installs `@elements/accounting-ledger` for the statements, and
 
 ```jsoc config.jsoc
 investorReports: {
-  path: "/b/investors",
-  investorPath: "/investors",
   company: "SaaS",
   capTableVisibility: "full",
 },
 ```
 
-`path` is the path the app routes the founder's pages under, and
-`investorPath` is the path of the investor's home. `company` is the
-company's name, written at the top of a report. With `capTableVisibility`
-`"full"` a report shows an investor every holder of the cap table, and with
-`"ownOnly"` it shows an investor their own holding alone. Every key works in
-development with no value: `path` is `"/investor-reports"`, `investorPath`
-is `"/investors"`, `company` is `""` and `capTableVisibility` is `"full"`
-when the key is left out. Set `company` to the company's name. No key needs
-another value in production.
+`company` is the company's name, written at the top of a report. With
+`capTableVisibility` `"full"` a report shows an investor every holder of the
+cap table, and with `"ownOnly"` it shows an investor their own holding
+alone. Every key works in development with no value: `company` is `""` and
+`capTableVisibility` is `"full"` when the key is left out. Set `company` to
+the company's name. No key needs another value in production. No key holds
+a path or a URL: the app's `index.ts` routes each page, and each wrapper
+template passes the page its links.
 
 ### Setup
 
@@ -85,10 +82,9 @@ data, so the demo's reports send no email.
 
 ### Routes
 
-The package has four pages and no router. The app routes the founder's
-three pages under the `path` key, and the investor's home and the investor's
-copy of the report page under the `investorPath` key. The report page is
-routed twice, because the founder and the investor read it in two layouts.
+The package has four pages and no router. The app's `index.ts` chooses the
+path of each page. The report page is routed twice, because the founder and
+the investor read it in two layouts.
 
 ```ts index.ts
 import investorReports from "#app/pages/investor-reports/reports";
@@ -107,12 +103,13 @@ app.route("/b/investors/cap-table", capTable);
 
 Each route is a wrapper page of the app: a folder with two files. `index.ts`
 calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
-the app's layout and the package's template. The founder's reports page of
-the `saas` scaffold is below, with the title the app's menu gives the page. The
-other pages differ in the page's name: `report` (`Report`, `ReportData`),
-`cap-table` (`CapTable`, `CapTableData`) and `investor-home`
-(`InvestorHome`, `InvestorHomeData`). `shellFor`, `Shell`, `SiteLayout`, the
-favicon and `style.css` are the app's own files.
+the app's layout and the package's template. The wrapper template passes
+the package's template a `links` attribute with the address of each page the
+package's page links to, written with the paths of the routes above. The
+attribute is required, so a wrapper that leaves a link out is a compile
+error. The founder's reports page is below, with the title the app's menu
+gives the page. `shellFor`, `Shell`, `SiteLayout`, the favicon and
+`style.css` are the app's own files.
 
 ```ts app/pages/investor-reports/reports/index.ts
 import { Request, Response } from "@elements/app";
@@ -149,11 +146,42 @@ import { SiteLayout } from "#app/shared/templates/site-layout";
   </head>
   <body>
     <SiteLayout {shell} active="investor-reports">
-      <Reports {data} />
+      <Reports
+        {data}
+        links={{
+          report: (id) => `/b/investors/reports/${id}`,
+          capTable: "/b/investors/cap-table",
+        }}
+      />
     </SiteLayout>
   </body>
 </html>
 ```
+
+The other three wrapper pages differ in the page's name and in the `links`
+they pass. The founder's wrapper of the report page and the investor's
+wrapper of it pass a different `back`.
+
+```ehtml app/pages/investor-reports/report/template.ehtml
+<Report {data} links={{ back: "/b/investors/reports" }} />
+```
+
+```ehtml app/pages/investors/report/template.ehtml
+<Report {data} links={{ back: "/investors" }} />
+```
+
+```ehtml app/pages/investor-reports/cap-table/template.ehtml
+<CapTable {data} links={{ reports: "/b/investors/reports" }} />
+```
+
+```ehtml app/pages/investors/home/template.ehtml
+<InvestorHome {data} links={{ report: (id) => `/investors/reports/${id}` }} />
+```
+
+A link to another page of the same list, and the link that opens another
+draft on the reports page, is a query such as `?page=2` or `?edit=<id>`. The
+browser reads it against the address it is at, so the app passes no link
+for it.
 
 The package's `load` for the report page and the investor home allows a
 reader with the `Read` action, which the `saas` scaffold gives to finance and to
@@ -317,10 +345,13 @@ report, with what the email about the report says, and exports the body of
 that email as a template. The app wraps the body in an `@email` template of
 its own and sends it from a job. A job scheduled in the hook is a row of the
 publishing transaction, so the email is sent only for a report that is
-published. The template and the job below are from the `saas` scaffold. `Layout`
-and `layoutData` are the email layout of `@elements/email`, and `sendOnce`
-and `emailOf` are the app's own functions: `sendOnce` calls `email.send`
-with a key, so a job that runs twice sends one email.
+published. The data has the report's id and no address. The job builds the
+address an investor reads the report at, from `getAppUrl()` of
+`@elements/app` and the path of the app's own route, and passes it to the
+body as `url`. `Layout` and `layoutData` are the email layout of
+`@elements/email`, and `sendOnce` and `emailOf` are the app's own functions:
+`sendOnce` calls `email.send` with a key, so a job that runs twice sends one
+email.
 
 ```ehtml app/emails/report-published/index.ehtml
 import "./style.css";
@@ -333,20 +364,21 @@ import { ReportPublishedBody } from "@elements/investor-reports/emails/published
 <html lang="en" (
   layout: LayoutData,
   data: ReportPublishedData,
+  url: string,
 )>
   <head>
     <title>{data.subject}</title>
   </head>
   <body class="email report-published">
     <Layout data={layout}>
-      <ReportPublishedBody {data} />
+      <ReportPublishedBody {data} {url} />
     </Layout>
   </body>
 </html>
 ```
 
 ```ts app/jobs/send-report-published.ts
-import { Job } from "@elements/app";
+import { Job, getAppUrl } from "@elements/app";
 import * as email from "@elements/email";
 import type { ReportPublishedData } from "@elements/investor-reports/models";
 import ReportPublishedEmail from "#app/emails/report-published";
@@ -358,11 +390,14 @@ export class SendReportPublishedJob extends Job<ReportPublishedData> {
   run() {
     const data = this.fields;
 
+    // The investor's report page is routed at /investors/reports/:id in index.ts.
+    const url = `${getAppUrl()}/investors/reports/${data.reportId}`;
+
     for (const investor of investorUsers()) {
       sendOnce({
         to: emailOf(investor.id),
         subject: data.subject,
-        body: new ReportPublishedEmail({ layout: email.layoutData(), data }),
+        body: new ReportPublishedEmail({ layout: email.layoutData(), data, url }),
         userId: investor.id,
         key: `report-published:${data.reportId}:${investor.id}`,
       });
@@ -421,8 +456,6 @@ options come from the app's `config.jsoc`:
 
 | Option | Type | Default | What it sets |
 |---|---|---|---|
-| `path` | `string` | `"/investor-reports"` | Where the app routes the founder's pages. The reports page is at `<path>/reports`, one report at `<path>/reports/<id>` and the cap table at `<path>/cap-table`. |
-| `investorPath` | `string` | `"/investors"` | Where the app routes the investor's home. An investor reads one report at `<investorPath>/reports/<id>`. |
 | `company` | `string` | `""` | The company's name, written at the top of a report. |
 | `capTableVisibility` | `"full"` or `"ownOnly"` | `"full"` | What a reader who cannot manage sees of the cap table. `full` shows every holder by name. `ownOnly` shows the reader's own holding and no other holder. `configure` throws for any other value. |
 
@@ -502,13 +535,14 @@ The package sends no email. It exports the body of the email about a
 published report, and the app sends it.
 
 - `@elements/investor-reports/emails/published/template` exports
-  `<ReportPublishedBody>`, which takes `data: ReportPublishedData`. It has no
-  `<html>`: a heading, one sentence on what the report holds, and the link to
-  the report.
-- `ReportPublishedData` is `{ reportId, company, name, subject, publishedOn,
-  url }`. `name` is the quarter, `"Q3 2026"`. `subject` is
-  `"<company> Q3 2026 Investor Report"`. `url` is
-  `<investorPath>/reports/<id>`.
+  `<ReportPublishedBody>`, which takes `data: ReportPublishedData` and
+  `url: string`. It has no `<html>`: a heading, one sentence on what the
+  report holds, and the link to the report. `url` is the full address an
+  investor reads the report at. The app builds it from `getAppUrl()`, the
+  path of its own route and `data.reportId`.
+- `ReportPublishedData` is `{ reportId, company, name, subject,
+  publishedOn }`. `name` is the quarter, `"Q3 2026"`. `subject` is
+  `"<company> Q3 2026 Investor Report"`.
 - `onPublished(data)` is called with that data when a report is published.
 - `reportPublishedData(report)` returns the same data for a published
   report, for an app that sends the email again.
@@ -566,7 +600,7 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 | `statementProblems(statements)` | The sentences for what does not tie. |
 | `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. |
 | `pageHoldings(page?, pageSize?)` | One page of the holdings, the oldest issue first, each with `holderName` and `shareClassName`: `{ holdings, total, page, pageSize }`. |
-| `pageUrl(path, page, edit?)` | The URL of one page of a list, exported from `./models`. |
+| `pageQuery(page, edit?)` | The link to one page of a list, a query such as `?page=2`, exported from `./models`. |
 | `addShareClass(input)`, `addHolder(input)` | Add a share class or a holder. A name that is taken is refused. |
 | `saveHolding(input)` | Adds a holding, or with an `id` changes that holding. |
 | `deleteHolding(id)` | Deletes a holding. |
@@ -582,15 +616,26 @@ The editor's "Add headings" button adds `## Highlights`, `## Lowlights` and
 
 ## Pages
 
-| Folder | Tag | Data type | Route in an app | `load` checks |
+| Folder | Tag | Data type | `links` type | `load` checks |
 |---|---|---|---|---|
-| `pages/reports` | `<Reports>` | `ReportsData` | `<path>/reports` | `Manage`. The `edit` query names the draft to edit, and `page` the page of the list. |
-| `pages/report` | `<Report>` | `ReportData` | `<path>/reports/:id` and `<investorPath>/reports/:id` | `Read`. A draft is not found without `Manage`. |
-| `pages/cap-table` | `<CapTable>` | `CapTableData` | `<path>/cap-table` | `Manage`. The `page` query names the page of the holdings. |
-| `pages/investor-home` | `<InvestorHome>` | `InvestorHomeData` | `<investorPath>` | `Read`. The `page` query names the page of the published reports. |
+| `pages/reports` | `<Reports>` | `ReportsData` | `ReportsLinks` | `Manage`. The `edit` query names the draft to edit, and `page` the page of the list. |
+| `pages/report` | `<Report>` | `ReportData` | `ReportLinks` | `Read`. A draft is not found without `Manage`. The route has an `:id` segment. |
+| `pages/cap-table` | `<CapTable>` | `CapTableData` | `CapTableLinks` | `Manage`. The `page` query names the page of the holdings. |
+| `pages/investor-home` | `<InvestorHome>` | `InvestorHomeData` | `InvestorHomeLinks` | `Read`. The `page` query names the page of the published reports. |
+
+Each page's template takes `data` and `links`. The page's `index.ts` exports
+the `links` type and the data type:
+
+| Type | Member | What the app gives |
+|---|---|---|
+| `ReportsLinks` | `report: (id: string) => string` | The address of the page of the report with the id. The page opens it after a publish. |
+| `ReportsLinks` | `capTable: string` | The address of the cap table page. |
+| `ReportLinks` | `back: string` | The address of the list the reader came from: the reports page for the founder, the investor's home for an investor. |
+| `CapTableLinks` | `reports: string` | The address of the founder's reports page. |
+| `InvestorHomeLinks` | `report: (id: string) => string` | The address of the investor's page of the report with the id. |
 
 Each list reads one page of 25 rows from the database, and the links to the
-other pages keep the `page` in the URL. The heading of each page is the
+other pages are a query with the `page`. The heading of each page is the
 `title` its `load` returns. An app that names a page differently in its menu
 sets `data.title` in its route before it renders the template.
 
@@ -611,4 +656,4 @@ printing. "Routes" in "Integration" has the two files of an app page.
 | `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text` |
 | `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
 | `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
-| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>` | `data` |
+| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>` | `data`, `url` |

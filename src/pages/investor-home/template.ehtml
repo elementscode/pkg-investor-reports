@@ -1,9 +1,9 @@
-import type { InvestorHomeData } from "./index";
+import type { InvestorHomeData, InvestorHomeLinks } from "./index";
 import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { count, dayName, money } from "../../format";
-import { pageUrl } from "../../models";
+import { pageQuery } from "../../models";
 import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
 import { OwnHoldings } from "../../templates/own-holdings";
@@ -19,10 +19,12 @@ function listed(
 /**
  * The whole content of the investor's home page: one page of the
  * published reports, the newest first, the reader's own holding, and
- * today's numbers. data is what the page's load function returns.
+ * today's numbers. data is what the page's load function returns. links
+ * gives the address of one report's page in the app.
  */
 <InvestorHome (
   data: InvestorHomeData,
+  links: InvestorHomeLinks,
 )>
   <div class="investor-reports stack is-xl">
     <PageHeader
@@ -36,7 +38,7 @@ function listed(
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
-      href={(page: number) => pageUrl(data.investorPath, page)}
+      href={(page: number) => pageQuery(page)}
       emptyTitle="No report is published yet."
       emptyDescription="Each quarter's report appears here when it is published."
     >
@@ -54,7 +56,7 @@ function listed(
           <tbody>
             <tr e:for={report of data.reports}>
               <TableCell>
-                <a href={`${data.investorPath}/reports/${report.id}`}>{report.name}</a>
+                <a href={links.report(report.id)}>{report.name}</a>
               </TableCell>
               <TableCell>{dayName(report.publishedOn)}</TableCell>
               <TableCell align="end">

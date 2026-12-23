@@ -345,9 +345,10 @@ export async function publishReport(id: string, publishedAt: Date = new Date()):
 
 /**
  * What the email about a published report says: the data the
- * `onPublished` hook is given and `<ReportPublishedBody>` draws. An app
- * calls it to send the email of a report again. A draft is refused,
- * because no investor can read it.
+ * `onPublished` hook is given and `<ReportPublishedBody>` draws. It has
+ * the report's id and no address: the app builds the address an investor
+ * reads the report at. An app calls it to send the email of a report
+ * again. A draft is refused, because no investor can read it.
  *
  * @server
  */
@@ -366,7 +367,6 @@ export function reportPublishedData(report: Report): ReportPublishedData {
     name,
     subject: options.company === "" ? title : `${options.company} ${title}`,
     publishedOn: report.publishedAt.toISOString().slice(0, 10),
-    url: `${options.investorPath}/reports/${report.id}`,
   };
 }
 

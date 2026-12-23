@@ -12,17 +12,24 @@ export interface ReportData {
   /** The company option, written over the title. "" writes nothing. */
   company: string;
 
-  /** Where the link back leads: the founder's reports page, or the investor's home. */
-  backPath: string;
-
   /** The report as this reader may see it. Its capTable is null when the reader may see only their own holding. */
   report: ReportRow;
 }
 
 /**
- * Loads the page of the report named by req.params.id. An app routes it at
- * `<path>/reports/:id` for the founder and at `<investorPath>/reports/:id`
- * for an investor.
+ * The links of the page of one report, which the app's wrapper template
+ * passes as `links`. back is the address of the list the reader came from:
+ * the founder's reports page in the founder's wrapper, and the investor's
+ * home page in the investor's.
+ */
+export interface ReportLinks {
+  back: string;
+}
+
+/**
+ * Loads the page of the report named by req.params.id, so the app's route
+ * for it has an `:id` segment. An app that has a route for the founder and
+ * a route for an investor gives each its own wrapper page.
  *
  * A reader needs InvestorReportsAction.Read. A draft is shown only to a
  * reader who also has InvestorReportsAction.Manage, and is not found for
@@ -48,7 +55,6 @@ export default function load(req: Request, res: Response): ReportData {
   return {
     title: `${row.name} Investor Report`,
     company: options.company,
-    backPath: reader.manages ? `${options.path}/reports` : options.investorPath,
     report: row,
   };
 }

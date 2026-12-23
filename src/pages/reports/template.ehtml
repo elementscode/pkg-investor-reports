@@ -1,5 +1,5 @@
 import "./style.css";
-import type { ReportsData } from "./index";
+import type { ReportsData, ReportsLinks } from "./index";
 import { redirect } from "@elements/app";
 import { Alert } from "@elements/ui/alert";
 import { Badge } from "@elements/ui/badge";
@@ -12,7 +12,7 @@ import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
 import { count, dayName, money } from "../../format";
-import { Quarter, ReportStatus, pageUrl, quarterName, startingHeadings } from "../../models";
+import { Quarter, ReportStatus, pageQuery, quarterName, startingHeadings } from "../../models";
 import { publishDraft, saveReportUpdate, startReport } from "../../rpc";
 import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
@@ -32,13 +32,13 @@ interface Editor {
 }
 
 /* Starts the report of a quarter, then loads the page again with that draft to edit. */
-function start(data: ReportsData, quarter: Quarter, editor: Editor): void {
+function start(quarter: Quarter, editor: Editor): void {
   editor.startError = "";
 
   try {
     const report = startReport(quarter);
 
-    redirect(pageUrl(data.reportsPath, 1, report.id));
+    redirect(pageQuery(1, report.id));
   } catch (e) {
     editor.startError = (e as Error).message;
   }
@@ -69,7 +69,7 @@ function save(id: string, editor: Editor): void {
  * is put in its published state before the browser leaves, so a person who
  * comes back to it finds no editor for a report that can no longer change.
  */
-async function publish(data: ReportsData, id: string, editor: Editor): Promise<void> {
+async function publish(links: ReportsLinks, id: string, editor: Editor): Promise<void> {
   if (editor.publishing) {
     return;
   }
@@ -87,7 +87,7 @@ async function publish(data: ReportsData, id: string, editor: Editor): Promise<v
   }
 
   if (editor.published) {
-    redirect(`${data.reportsPath}/${id}`);
+    redirect(links.report(id));
   }
 }
 
@@ -103,10 +103,12 @@ function listed(
  * The whole content of the founder's reports page: a button that starts
  * the report of a quarter with no report, the draft being edited with its
  * live numbers and its update to write, and one page of the reports.
- * data is what the page's load function returns.
+ * data is what the page's load function returns. links gives the address
+ * of one report's page and of the cap table page in the app.
  */
 <Reports (
   data: ReportsData,
+  links: ReportsLinks,
   private editor: Editor = {
     text: data.draft?.updateText ?? "",
     saved: false,
@@ -121,12 +123,12 @@ function listed(
       title={data.title}
       description="One report a quarter: the financial statements, the cap table and your update."
     >
-      <ButtonLink slot="actions" variant="outline" href={data.capTablePath}>Cap table</ButtonLink>
+      <ButtonLink slot="actions" variant="outline" href={links.capTable}>Cap table</ButtonLink>
       <Button
         e:for={quarter of data.toDraft}
         slot="actions"
         variant="primary"
-        onclick={() => start(data, quarter, editor)}
+        onclick={() => start(quarter, editor)}
       >
         Draft {quarterName(quarter)}
       </Button>
@@ -170,14 +172,14 @@ function listed(
           <Alert e:if={editor.error !== ""} variant="danger" title="Not saved" description={editor.error} />
 
           <FormFooter>
-            <Button variant="primary" loading={editor.publishing} onclick={() => publish(data, data.draft!.id, editor)}>
+            <Button variant="primary" loading={editor.publishing} onclick={() => publish(links, data.draft!.id, editor)}>
               Publish
             </Button>
             <Button variant="outline" class="investor-reports-save" onclick={() => save(data.draft!.id, editor)}>
               {editor.saved ? "Saved" : "Save"}
             </Button>
             <Button variant="outline" onclick={() => addHeadings(editor)}>Add headings</Button>
-            <ButtonLink variant="ghost" href={`${data.reportsPath}/${data.draft!.id}`}>Preview</ButtonLink>
+            <ButtonLink variant="ghost" href={links.report(data.draft!.id)}>Preview</ButtonLink>
           </FormFooter>
         </div>
       </CardContent>
@@ -188,7 +190,7 @@ function listed(
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
-      href={(page: number) => pageUrl(data.reportsPath, page, data.edit)}
+      href={(page: number) => pageQuery(page, data.edit)}
       emptyTitle="No reports yet."
       emptyDescription="Draft a quarter to start one."
     >
@@ -207,7 +209,7 @@ function listed(
           </thead>
           <tbody>
             <tr e:for={report of data.reports}>
-              <TableCell><a href={`${data.reportsPath}/${report.id}`}>{report.name}</a></TableCell>
+              <TableCell><a href={links.report(report.id)}>{report.name}</a></TableCell>
               <TableCell>
                 <Badge e:if={report.status === ReportStatus.Published} variant="success">Published</Badge>
                 <Badge e:else variant="warning">Draft</Badge>
@@ -224,7 +226,7 @@ function listed(
                 <a
                   e:if={report.status === ReportStatus.Draft && report.id !== data.draft?.id}
                   class="link-action"
-                  href={pageUrl(data.reportsPath, data.page, report.id)}
+                  href={pageQuery(data.page, report.id)}
                 >Edit</a>
               </TableCell>
             </tr>

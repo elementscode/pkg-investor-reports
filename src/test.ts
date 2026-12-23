@@ -75,6 +75,24 @@ function requestFor(id: string): Request {
   return { params: { id } } as unknown as Request;
 }
 
+/* The links of each page, as an app's wrapper template passes them. */
+const REPORTS_LINKS = { report: (id: string) => `/founder/reports/${id}`, capTable: "/founder/cap-table" };
+const REPORT_LINKS = { back: "/founder/reports" };
+const HOME_LINKS = { report: (id: string) => `/in/reports/${id}` };
+
+/** The value of every href in a page's HTML, in the page's order. */
+function hrefsOf(page: string): string[] {
+  return [...page.matchAll(/href=(['"])(.*?)\1/g)].map((found) => found[2]);
+}
+
+/**
+ * The links of a page that are not a query on the address the browser is
+ * at and not the address of another site: the links to a page of the app.
+ */
+function appLinks(page: string): string[] {
+  return hrefsOf(page).filter((href) => !href.startsWith("?") && !/^https?:/.test(href));
+}
+
 /* Two quarters that have begun whatever day the tests run. */
 const Q1: Quarter = { year: 2026, quarter: 1 };
 const Q2: Quarter = { year: 2026, quarter: 2 };
@@ -658,7 +676,7 @@ test("investor-reports", () => {
     equal(published.snapshot?.numbers.netBurnCents, null);
     equal(published.snapshot?.numbers.runway, unknownRunway);
 
-    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES) }).toHtml();
+    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES), links: REPORT_LINKS }).toHtml();
 
     equal(page.includes("Burn is not known yet: no complete month"), true);
     equal(page.includes("No month yet"), true);
@@ -899,12 +917,12 @@ test("investor-reports", () => {
     const listed = loadReports(NO_PARAMS, RES);
 
     equal(listed.draft?.problems.length, 1);
-    equal(new ReportsPage({ data: listed }).toHtml().includes("The balance sheet does not tie"), true);
+    equal(new ReportsPage({ data: listed, links: REPORTS_LINKS }).toHtml().includes("The balance sheet does not tie"), true);
 
     const preview = loadReport(requestFor(draft.id), RES);
 
     equal(preview.report.problems.length, 1);
-    equal(new ReportPage({ data: preview }).toHtml().includes("The balance sheet does not tie"), true);
+    equal(new ReportPage({ data: preview, links: REPORT_LINKS }).toHtml().includes("The balance sheet does not tie"), true);
 
     // Statements that tie show no problem.
     setUp();
@@ -1090,7 +1108,7 @@ test("investor-reports", () => {
     equal(reportContent(stored).capTable.totalShares, 10000000);
     equal(reportContent(stored).capTable.classes.length, 3);
 
-    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES) }).toHtml();
+    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES), links: REPORT_LINKS }).toHtml();
 
     equal(page.includes("Late Investor"), false);
     equal(page.includes("Series A Preferred"), false);
@@ -1112,7 +1130,7 @@ test("investor-reports", () => {
           storedStatusInHook = findReport(data.reportId)?.status ?? "";
         },
       },
-      { company: "Northwind", investorPath: "/in" },
+      { company: "Northwind" },
     );
 
     const draft = draftReport(Q1);
@@ -1128,14 +1146,15 @@ test("investor-reports", () => {
       name: "Q1 2026",
       subject: "Northwind Q1 2026 Investor Report",
       publishedOn: "2026-04-14",
-      url: `/in/reports/${draft.id}`,
     });
     equal(reportPublishedData(published), seen[0]);
 
-    const body = new ReportPublishedBody({ data: seen[0] }).toHtml();
+    // The app builds the report's address and passes it with the data.
+    const url = `https://northwind.example/in/reports/${seen[0].reportId}`;
+    const body = new ReportPublishedBody({ data: seen[0], url }).toHtml();
 
     equal(body.includes("Northwind Q1 2026 Investor Report"), true);
-    equal(body.includes(`/in/reports/${draft.id}`), true);
+    equal(hrefsOf(body), [url]);
     equal(body.includes("<html"), false);
   });
 
@@ -1208,26 +1227,22 @@ test("investor-reports", () => {
   });
 
   test("a draft is not found for a reader who cannot manage, and a published report is", async () => {
-    setUp({}, { path: "/founder", investorPath: "/in" });
+    setUp();
 
     const draft = draftReport(Q2);
     const published = await publishReport(draftReport(Q1).id);
 
-    // The founder sees both, and the link back leads to the founder's page.
+    // The founder sees both.
     equal(loadReport(requestFor(draft.id), RES).report.status, ReportStatus.Draft);
-    equal(loadReport(requestFor(published.id), RES).backPath, "/founder/reports");
+    equal(loadReport(requestFor(published.id), RES).report.status, ReportStatus.Published);
 
-    configure(
-      { path: "/founder", investorPath: "/in" },
-      openHooks({ authorize: refusing(InvestorReportsAction.Manage) }),
-    );
+    configure({}, openHooks({ authorize: refusing(InvestorReportsAction.Manage) }));
 
     equal(await errorNameOf(() => loadReport(requestFor(draft.id), RES)), "NotFoundError");
     equal(await errorNameOf(() => loadReport(requestFor("not an id"), RES)), "NotFoundError");
 
     const data = loadReport(requestFor(published.id), RES);
 
-    equal(data.backPath, "/in");
     equal(data.title, "Q1 2026 Investor Report");
   });
 
@@ -1257,7 +1272,7 @@ test("investor-reports", () => {
     ]);
     equal(JSON.stringify(data).includes(PARTNER), false);
 
-    const page = new ReportPage({ data }).toHtml();
+    const page = new ReportPage({ data, links: REPORT_LINKS }).toHtml();
 
     equal(page.includes("Ada Founder"), true);
     equal(page.includes("2,000,000 shares"), true);
@@ -1283,9 +1298,9 @@ test("investor-reports", () => {
 
     // No other holder's name is in what the page is given, or in what it writes.
     const sent = JSON.stringify(data);
-    const page = new ReportPage({ data }).toHtml();
+    const page = new ReportPage({ data, links: REPORT_LINKS }).toHtml();
     const home = loadInvestorHome(NO_PARAMS, RES);
-    const homePage = new InvestorHomePage({ data: home }).toHtml();
+    const homePage = new InvestorHomePage({ data: home, links: HOME_LINKS }).toHtml();
 
     for (const other of ["Ada Founder", "Ben Founder", "Sol Angel", "Unissued Options"]) {
       equal(sent.includes(other), false);
@@ -1308,7 +1323,7 @@ test("investor-reports", () => {
 
     equal(stranger.report.capTable, null);
     equal(stranger.report.ownHoldings, []);
-    equal(new ReportPage({ data: stranger }).toHtml().includes("Fern Fund"), false);
+    equal(new ReportPage({ data: stranger, links: REPORT_LINKS }).toHtml().includes("Fern Fund"), false);
 
     // The founder still sees the whole table.
     configure({ capTableVisibility: CapTableVisibility.OwnOnly }, openHooks());
@@ -1335,7 +1350,7 @@ test("investor-reports", () => {
     saveUpdate(draft.id, "## Highlights\n\nRevenue grew **20%**.\n\n- Two hires started.\n\n## Asks\n\nIntroductions.");
     await publishReport(draft.id, new Date("2026-04-14T16:00:00Z"));
 
-    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES) }).toHtml();
+    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES), links: REPORT_LINKS }).toHtml();
 
     equal(page.includes("Q1 2026 Investor Report"), true);
     equal(page.includes("Northwind"), true);
@@ -1365,7 +1380,7 @@ test("investor-reports", () => {
     setUp({ numbers: growingNumbers });
 
     const draft = draftReport(Q1);
-    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES) }).toHtml();
+    const page = new ReportPage({ data: loadReport(requestFor(draft.id), RES), links: REPORT_LINKS }).toHtml();
 
     equal(page.includes("Not burning"), true);
     equal(page.includes("Cash grew by $40,000 a month"), true);
@@ -1375,7 +1390,7 @@ test("investor-reports", () => {
   });
 
   test("the investor's home lists the published reports and today's numbers, and no draft", async () => {
-    setUp({ numbers: growingNumbers }, { investorPath: "/in" });
+    setUp({ numbers: growingNumbers });
 
     const published = await publishReport(draftReport(Q1).id, new Date("2026-04-14T16:00:00Z"));
     const draft = draftReport(Q2);
@@ -1384,7 +1399,7 @@ test("investor-reports", () => {
     equal(data.reports.map((report) => report.id), [published.id]);
     equal(data.today.cashCents, 72000000);
 
-    const page = new InvestorHomePage({ data }).toHtml();
+    const page = new InvestorHomePage({ data, links: HOME_LINKS }).toHtml();
 
     equal(page.includes(`/in/reports/${published.id}`), true);
     equal(page.includes(draft.id), false);
@@ -1393,7 +1408,7 @@ test("investor-reports", () => {
   });
 
   test("the founder's page lists every report, the newest quarter first, with each draft to write", async () => {
-    setUp({}, { path: "/founder" });
+    setUp();
 
     await publishReport(draftReport(Q1).id);
 
@@ -1406,9 +1421,8 @@ test("investor-reports", () => {
     equal(ours(data.reports).map((report) => report.name), ["Q2 2026", "Q1 2026"]);
     equal(ours(data.reports).map((report) => report.status), [ReportStatus.Draft, ReportStatus.Published]);
     equal(data.draft?.name, "Q2 2026");
-    equal(data.capTablePath, "/founder/cap-table");
 
-    const page = new ReportsPage({ data }).toHtml();
+    const page = new ReportsPage({ data, links: REPORTS_LINKS }).toHtml();
 
     equal(page.includes("Q2 2026 draft"), true);
     equal(page.includes("A strong quarter for renewals."), true);
@@ -1449,28 +1463,84 @@ test("investor-reports", () => {
     equal(chosen.draft?.id, older.id);
     equal([numbersRead, statementsRead], [2, 2]);
 
-    const page = new ReportsPage({ data }).toHtml();
+    const page = new ReportsPage({ data, links: REPORTS_LINKS }).toHtml();
 
-    equal(page.includes(`?edit=${older.id}`), true);
+    equal(hrefsOf(page).includes(`?edit=${older.id}&amp;page=1`), true);
   });
 
   test("the cap table page shows the table, the holdings and the forms", () => {
-    setUp({ users: () => [{ id: PARTNER, name: "Fern Partner" }] }, { path: "/founder" });
+    setUp({ users: () => [{ id: PARTNER, name: "Fern Partner" }] });
     seedCapTable();
 
     const data = loadCapTable(NO_PARAMS, RES);
 
     equal(data.capTable.totalShares, 10000000);
     equal(data.holdings.length, 6);
-    equal(data.capTablePath, "/founder/cap-table");
     equal(data.capTable.holders.every((holder) => holder.userId === null), true);
 
-    const page = new CapTablePage({ data }).toHtml();
+    const page = new CapTablePage({ data, links: { reports: "/founder/reports" } }).toHtml();
 
     equal(page.includes("Ada Founder"), true);
     equal(page.includes("40.00%"), true);
     equal(page.includes("70.00%"), true);
     equal(page.includes("Add a Holding"), true);
     equal(page.includes("Fern Partner"), true);
+  });
+
+  test("every link of the founder's reports page to a page of the app comes from its links", async () => {
+    setUp();
+
+    const published = await publishReport(draftReport(Q1).id);
+    const draft = draftReport(Q2);
+    const data = loadReports(NO_PARAMS, RES);
+    const page = new ReportsPage({
+      data,
+      links: { report: (id) => `/x-report/${id}`, capTable: "/x-cap-table" },
+    }).toHtml();
+    const expected = ["/x-cap-table", `/x-report/${draft.id}`];
+
+    for (const report of data.reports) {
+      expected.push(`/x-report/${report.id}`);
+    }
+
+    equal(appLinks(page), expected);
+    equal(expected.includes(`/x-report/${published.id}`), true);
+  });
+
+  test("every link of the page of one report to a page of the app comes from its links", async () => {
+    setUp();
+
+    const draft = draftReport(Q1);
+
+    saveUpdate(draft.id, "Read [the plan](https://example.com/plan).");
+
+    const published = await publishReport(draft.id);
+    const page = new ReportPage({
+      data: loadReport(requestFor(published.id), RES),
+      links: { back: "/x-back" },
+    }).toHtml();
+
+    equal(appLinks(page), ["/x-back"]);
+    equal(hrefsOf(page).includes("https://example.com/plan"), true);
+  });
+
+  test("every link of the investor's home page to a page of the app comes from its links", async () => {
+    setUp();
+
+    const published = await publishReport(draftReport(Q1).id);
+    const data = loadInvestorHome(NO_PARAMS, RES);
+    const page = new InvestorHomePage({ data, links: { report: (id) => `/x-read/${id}` } }).toHtml();
+
+    equal(appLinks(page), data.reports.map((report) => `/x-read/${report.id}`));
+    equal(appLinks(page).includes(`/x-read/${published.id}`), true);
+  });
+
+  test("every link of the cap table page to a page of the app comes from its links", () => {
+    setUp();
+    seedCapTable();
+
+    const page = new CapTablePage({ data: loadCapTable(NO_PARAMS, RES), links: { reports: "/x-reports" } }).toHtml();
+
+    equal(appLinks(page), ["/x-reports"]);
   });
 });

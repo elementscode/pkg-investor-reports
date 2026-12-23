@@ -1,5 +1,5 @@
 import { Request, Response } from "@elements/app";
-import { authorize, investorReportsOptions } from "../../configure";
+import { authorize } from "../../configure";
 import {
   InvestorReportsAction,
   Quarter,
@@ -16,12 +16,6 @@ import { findReport, findReportOfQuarter, newestDraft, pageReports, today } from
 export interface ReportsData {
   /** The page's title, for the app's <title> and the page's heading. */
   title: string;
-
-  /** Where the app routes this page: `${path}/reports`. One report is at `${reportsPath}/${id}`. */
-  reportsPath: string;
-
-  /** Where the app routes the cap table page. */
-  capTablePath: string;
 
   /**
    * One page of the reports, the newest quarter first. A published report
@@ -51,6 +45,17 @@ export interface ReportsData {
 
   /** The quarters a report can be started for today: this quarter and the one before, less those that have one. */
   toDraft: Quarter[];
+}
+
+/**
+ * The links of the founder's reports page, which the app's wrapper template
+ * passes as `links`. report returns the address the app routes the page of
+ * one report at, for the report with the id. capTable is the address of
+ * the cap table page.
+ */
+export interface ReportsLinks {
+  report: (id: string) => string;
+  capTable: string;
 }
 
 /* The draft the `edit` query names, or undefined when it names no draft. */
@@ -89,7 +94,6 @@ function quartersWithNoReport(): Quarter[] {
 export default function load(req: Request, res: Response): ReportsData {
   authorize(InvestorReportsAction.Manage);
 
-  const options = investorReportsOptions();
   const listed = pageReports(Number(req.query?.page) || 1);
   const named = draftNamed(String(req.query?.edit ?? ""));
   const editing = named ?? newestDraft();
@@ -97,8 +101,6 @@ export default function load(req: Request, res: Response): ReportsData {
 
   return {
     title: "Investor Reports",
-    reportsPath: `${options.path}/reports`,
-    capTablePath: `${options.path}/cap-table`,
     reports: listed.reports.map((report) => {
       return draft && report.id === draft.id ? listItemOf(draft) : storedListItemOf(report);
     }),

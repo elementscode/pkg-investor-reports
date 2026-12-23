@@ -412,13 +412,6 @@ export interface ReportPublishedData {
 
   /** The UTC day the report was published. */
   publishedOn: Day;
-
-  /**
-   * Where an investor reads the report: `${investorPath}/reports/${id}`.
-   * It starts at the root of the app, and the build of an email writes the
-   * app's address in front of it.
-   */
-  url: string;
 }
 
 /** One page of reports. total is the count of the reports on every page together. */
@@ -448,24 +441,21 @@ export interface HoldingsPage {
 }
 
 /**
- * The URL of one page of a list that an app routes at a path. Page 1 is
- * the path with no `page`. edit is the id of the draft being edited on the
- * founder's reports page, which the URL keeps, or "" for none.
+ * The link to one page of a list: a query such as `?page=2`. It names no
+ * path, so the browser keeps the address of the page it is on. edit is the
+ * id of the draft being edited on the founder's reports page, which the
+ * link keeps, or "" for none.
  */
-export function pageUrl(path: string, page: number, edit: string = ""): string {
+export function pageQuery(page: number, edit: string = ""): string {
   const query = new URLSearchParams();
 
   if (edit !== "") {
     query.set("edit", edit);
   }
 
-  if (page > 1) {
-    query.set("page", String(page));
-  }
+  query.set("page", String(page));
 
-  const text = query.toString();
-
-  return text === "" ? path : `${path}?${text}`;
+  return `?${query.toString()}`;
 }
 
 /** The headings the editor offers to start an update with. */

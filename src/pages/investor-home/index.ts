@@ -13,9 +13,6 @@ export interface InvestorHomeData {
   /** The company option. "" writes nothing. */
   company: string;
 
-  /** The investorPath option. One report is at `${investorPath}/reports/${id}`. */
-  investorPath: string;
-
   /** The headline numbers as they are today. */
   today: ReportNumbers;
 
@@ -36,6 +33,15 @@ export interface InvestorHomeData {
 }
 
 /**
+ * The links of the investor's home page, which the app's wrapper template
+ * passes as `links`. report returns the address the app routes the page of
+ * one report at for an investor, for the report with the id.
+ */
+export interface InvestorHomeLinks {
+  report: (id: string) => string;
+}
+
+/**
  * Loads the investor's home page: one page of the published reports, the
  * reader's own holding and today's numbers. It reads `page` from the query
  * string. A draft is never on it, and neither is any other holder. It has
@@ -52,7 +58,6 @@ export default function load(req: Request, res: Response): InvestorHomeData {
   return {
     title: "Investor Reports",
     company: options.company,
-    investorPath: options.investorPath,
     today: numbersOf(quarterOf(today())),
     ownHoldings: ownHoldingsOf(currentCapTable(), currentUserId()),
     reports: listed.reports.map(storedListItemOf),

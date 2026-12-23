@@ -13,19 +13,6 @@ import {
  * Plain values from the app's config.jsoc, passed as `config.investorReports`.
  */
 export interface InvestorReportsOptions {
-  /**
-   * The path the app routes the founder's pages under. The reports page is
-   * at `${path}/reports`, one report at `${path}/reports/${id}` and the cap
-   * table at `${path}/cap-table`.
-   */
-  path?: string;
-
-  /**
-   * The path the app routes the investor's home page at. An investor reads
-   * one report at `${investorPath}/reports/${id}`.
-   */
-  investorPath?: string;
-
   /** The company's name, which is written at the top of a report. */
   company?: string;
 
@@ -39,8 +26,6 @@ export interface InvestorReportsOptions {
 
 /** The options with every default filled in, as the package reads them. */
 export interface InvestorReportsSettings {
-  path: string;
-  investorPath: string;
   company: string;
   capTableVisibility: CapTableVisibility;
 }
@@ -84,16 +69,16 @@ export interface InvestorReportsHooks {
   /**
    * Called when a report is published, inside the database transaction
    * that publishes it, with what the email about it says. The app builds
-   * its own `@email` template from the data, with the package's
-   * `<ReportPublishedBody>` inside, and sends it to its investors. The
-   * package waits for it, and a throw undoes the publication.
+   * the address of the report from `getAppUrl()`, its own route and the
+   * data's `reportId`, and gives the data and that address to its own
+   * `@email` template, which has the package's `<ReportPublishedBody>`
+   * inside, and sends it to its investors. The package waits for it, and a
+   * throw undoes the publication.
    */
   onPublished?: (data: ReportPublishedData) => unknown;
 }
 
 const DEFAULTS: InvestorReportsSettings = {
-  path: "/investor-reports",
-  investorPath: "/investors",
   company: "",
   capTableVisibility: CapTableVisibility.Full,
 };
@@ -127,8 +112,6 @@ function visibilityOf(value: string | undefined): CapTableVisibility {
  */
 export function configure(opts?: InvestorReportsOptions, fns?: InvestorReportsHooks): void {
   options = {
-    path: opts?.path ?? DEFAULTS.path,
-    investorPath: opts?.investorPath ?? DEFAULTS.investorPath,
     company: opts?.company ?? DEFAULTS.company,
     capTableVisibility: visibilityOf(opts?.capTableVisibility),
   };
