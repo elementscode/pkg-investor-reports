@@ -1,0 +1,122 @@
+import "./style.css";
+import { StatCard } from "@elements/ui/stat-card";
+import { count, dayName, money, percent, signedPercent } from "../../format";
+import { ReportNumbers, RunwayState } from "../../models";
+
+type Tone = "good" | "bad" | "neutral";
+
+/* A runway shorter than this many months is drawn as bad news. */
+const SHORT_RUNWAY_MONTHS = 6;
+
+/* The line under the net burn number. Cash that grew is a burn below zero. */
+function burnChange(numbers: ReportNumbers): string {
+  if (numbers.netBurnCents < 0) {
+    return `Cash grew by ${money(-numbers.netBurnCents, numbers.currency)} a month`;
+  }
+
+  if (numbers.netBurnCents === 0) {
+    return "Cash in equals cash out";
+  }
+
+  return `Cash fell by ${money(numbers.netBurnCents, numbers.currency)} a month`;
+}
+
+function burnTone(numbers: ReportNumbers): Tone {
+  if (numbers.netBurnCents === 0) {
+    return "neutral";
+  }
+
+  return numbers.netBurnCents < 0 ? "good" : "bad";
+}
+
+/* The runway number: months of cash, or that cash is not going down. */
+function runwayValue(numbers: ReportNumbers): string {
+  const runway = numbers.runway;
+
+  if (runway.state === RunwayState.NotBurning) {
+    return "Not burning";
+  }
+
+  return runway.months === 1 ? "1 month" : `${runway.months} months`;
+}
+
+function runwayChange(numbers: ReportNumbers): string {
+  const runway = numbers.runway;
+
+  if (runway.state === RunwayState.NotBurning) {
+    return "Cash is not going down, so it does not run out";
+  }
+
+  return `Cash runs out on ${dayName(runway.runsOutOn)}`;
+}
+
+function runwayTone(numbers: ReportNumbers): Tone {
+  const runway = numbers.runway;
+
+  if (runway.state === RunwayState.NotBurning) {
+    return "good";
+  }
+
+  return runway.months < SHORT_RUNWAY_MONTHS ? "bad" : "neutral";
+}
+
+function growthChange(numbers: ReportNumbers): string {
+  return numbers.mrrGrowthRate === null ? "" : `${signedPercent(numbers.mrrGrowthRate)} over the quarter`;
+}
+
+function growthTone(numbers: ReportNumbers): Tone {
+  if (numbers.mrrGrowthRate === null || numbers.mrrGrowthRate === 0) {
+    return "neutral";
+  }
+
+  return numbers.mrrGrowthRate > 0 ? "good" : "bad";
+}
+
+/**
+ * The six headline numbers of a report: cash, net burn, runway, recurring
+ * revenue with its growth, paying customers and customer churn. `numbers`
+ * is a report's numbers, or numbersToday().
+ */
+<HeadlineNumbers (
+  numbers: ReportNumbers,
+)>
+  <div class="metrics-investors-numbers">
+    <StatCard
+      label="Cash"
+      value={money(numbers.cashCents, numbers.currency)}
+      note={`On ${dayName(numbers.asOf)}`}
+    />
+
+    <StatCard
+      label="Net burn a month"
+      value={money(numbers.netBurnCents, numbers.currency)}
+      change={burnChange(numbers)}
+      tone={burnTone(numbers)}
+    />
+
+    <StatCard
+      label="Runway"
+      value={runwayValue(numbers)}
+      change={runwayChange(numbers)}
+      tone={runwayTone(numbers)}
+    />
+
+    <StatCard
+      label="Monthly recurring revenue"
+      value={money(numbers.mrrCents, numbers.currency)}
+      change={growthChange(numbers)}
+      tone={growthTone(numbers)}
+    />
+
+    <StatCard
+      label="Paying customers"
+      value={count(numbers.payingCustomers)}
+    />
+
+    <StatCard
+      label="Customer churn a month"
+      value={numbers.customerChurnRate === null ? "No rate yet" : percent(numbers.customerChurnRate)}
+      note="The average month of the quarter"
+    />
+  </div>
+</HeadlineNumbers>

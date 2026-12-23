@@ -1,0 +1,179 @@
+import "./style.css";
+import type { ReportsData } from "./index";
+import { redirect } from "@elements/app";
+import { Badge } from "@elements/ui/badge";
+import { Button } from "@elements/ui/button";
+import { Card, CardContent } from "@elements/ui/card";
+import { Empty } from "@elements/ui/empty";
+import { Field } from "@elements/ui/field";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { Textarea } from "@elements/ui/textarea";
+import { count, dayName, money } from "../../format";
+import { Quarter, ReportStatus, quarterName } from "../../models";
+import { publishDraft, saveReportSections, startReport } from "../../rpc";
+import type { ReportRow } from "../../rows";
+import { HeadlineNumbers } from "../../templates/headline-numbers";
+
+/** A draft as the page edits it, with the refusal of its last save if any. */
+interface Draft {
+  id: string;
+  report: ReportRow;
+  highlights: string;
+  lowlights: string;
+  asks: string;
+  saved: boolean;
+  error: string;
+}
+
+function toDraft(report: ReportRow): Draft {
+  return {
+    id: report.id,
+    report,
+    highlights: report.highlights ?? "",
+    lowlights: report.lowlights ?? "",
+    asks: report.asks ?? "",
+    saved: false,
+    error: "",
+  };
+}
+
+function draftsOf(data: ReportsData): Draft[] {
+  return data.reports.filter((report) => report.status === ReportStatus.Draft).map(toDraft);
+}
+
+function sectionsOf(draft: Draft) {
+  return {
+    highlights: draft.highlights,
+    lowlights: draft.lowlights,
+    asks: draft.asks,
+  };
+}
+
+/* Starts the report of a quarter, then loads the page again with its live numbers. */
+function start(data: ReportsData, quarter: Quarter, state: { error: string }): void {
+  state.error = "";
+
+  try {
+    startReport(quarter);
+    redirect(data.path);
+  } catch (e) {
+    state.error = (e as Error).message;
+  }
+}
+
+function save(draft: Draft): void {
+  draft.error = "";
+
+  try {
+    saveReportSections(draft.id, sectionsOf(draft));
+    draft.saved = true;
+  } catch (e) {
+    draft.error = (e as Error).message;
+  }
+}
+
+/* Saves the sections and publishes the report, then opens it as investors see it. */
+async function publish(data: ReportsData, draft: Draft): Promise<void> {
+  draft.error = "";
+
+  try {
+    await publishDraft(draft.id, sectionsOf(draft));
+    redirect(`${data.path}/${draft.id}`);
+  } catch (e) {
+    draft.error = (e as Error).message;
+  }
+}
+
+/**
+ * The whole content of the founder's reports page: a button that starts
+ * the report of a quarter with no report, each draft with its live numbers
+ * and its three sections to write, and the list of every report. data is
+ * what the page's load function returns.
+ */
+<Reports (
+  data: ReportsData,
+  private drafts: Draft[] = draftsOf(data),
+  private state: { error: string } = { error: "" },
+)>
+  <div class="metrics-investors stack is-xl">
+    <header class="cluster is-lg justify-between items-end">
+      <div class="stack is-xs">
+        <h1>Investor Reports</h1>
+        <p class="lede">One report a quarter. Investors can read a report once it is published.</p>
+      </div>
+
+      <div class="cluster is-sm">
+        <Button e:for={quarter of data.toDraft} variant="primary" onclick={() => start(data, quarter, state)}>
+          Draft the {quarterName(quarter)} report
+        </Button>
+      </div>
+    </header>
+
+    <p e:if={state.error !== ""} class="metrics-investors-error" role="alert">{state.error}</p>
+
+    <Card e:for={draft of drafts}
+          title={`${draft.report.name} report`}
+          description="The numbers are read live while the report is a draft. Publishing stores them as they are and shows the report to investors.">
+      <CardContent>
+        <div class="metrics-investors-editor">
+          <HeadlineNumbers numbers={draft.report.numbers} />
+
+          <Field label="Highlights" description="What went well this quarter.">
+            <Textarea value={draft.highlights} rows={4} oninput={() => draft.saved = false} />
+          </Field>
+
+          <Field label="Lowlights" description="What went badly, or slower than planned.">
+            <Textarea value={draft.lowlights} rows={4} oninput={() => draft.saved = false} />
+          </Field>
+
+          <Field label="Asks" description="What investors can help with.">
+            <Textarea value={draft.asks} rows={3} oninput={() => draft.saved = false} />
+          </Field>
+
+          <p e:if={draft.error !== ""} class="metrics-investors-error" role="alert">{draft.error}</p>
+
+          <div class="metrics-investors-editor-actions">
+            <Button variant="primary" onclick={() => publish(data, draft)}>Publish</Button>
+            <Button variant="outline" onclick={() => save(draft)}>{draft.saved ? "Saved" : "Save draft"}</Button>
+            <a class="link-action" href={`${data.path}/${draft.id}`}>Preview</a>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    <section class="stack is-md">
+      <h2>Reports</h2>
+
+      <Empty e:if={data.reports.length === 0} variant="outline" class="flex-none"
+             title="No reports yet." description="Draft the report of a quarter to start one." />
+
+      <Table e:if={data.reports.length > 0} label="Investor reports">
+        <table>
+          <thead>
+            <tr>
+              <TableHead>Quarter</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Published</TableHead>
+              <TableHead align="end">Recurring revenue</TableHead>
+              <TableHead align="end">Cash</TableHead>
+              <TableHead align="end">Paying customers</TableHead>
+            </tr>
+          </thead>
+          <tbody>
+            <tr e:for={report of data.reports}>
+              <TableCell><a href={`${data.path}/${report.id}`}>{report.name}</a></TableCell>
+              <TableCell>
+                <Badge e:if={report.status === ReportStatus.Published} variant="success">Published</Badge>
+                <Badge e:else variant="warning">Draft</Badge>
+              </TableCell>
+              <TableCell>{dayName(report.publishedOn)}</TableCell>
+              <TableCell align="end">{money(report.numbers.mrrCents, report.numbers.currency)}</TableCell>
+              <TableCell align="end">{money(report.numbers.cashCents, report.numbers.currency)}</TableCell>
+              <TableCell align="end">{count(report.numbers.payingCustomers)}</TableCell>
+            </tr>
+          </tbody>
+        </table>
+      </Table>
+    </section>
+  </div>
+</Reports>

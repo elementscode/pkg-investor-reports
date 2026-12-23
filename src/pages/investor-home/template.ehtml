@@ -1,0 +1,56 @@
+import "./style.css";
+import type { InvestorHomeData } from "./index";
+import { Empty } from "@elements/ui/empty";
+import { count, dayName, money } from "../../format";
+import type { ReportRow } from "../../rows";
+import { HeadlineNumbers } from "../../templates/headline-numbers";
+
+/* Three numbers of a report on its card: recurring revenue, cash and customers. */
+function numbersLine(report: ReportRow): string {
+  const numbers = report.numbers;
+
+  return [
+    `${money(numbers.mrrCents, numbers.currency)} recurring revenue`,
+    `${money(numbers.cashCents, numbers.currency)} cash`,
+    `${count(numbers.payingCustomers)} customers`,
+  ].join(", ");
+}
+
+/**
+ * The whole content of the investor's home page: today's numbers, then the
+ * published reports, the newest first. data is what the page's load
+ * function returns.
+ */
+<InvestorHome (
+  data: InvestorHomeData,
+)>
+  <div class="metrics-investors stack is-xl">
+    <header class="stack is-xs">
+      <p e:if={data.company !== ""} class="eyebrow">{data.company}</p>
+      <h1>Investor Reports</h1>
+      <p class="lede">Today's numbers, and each quarter's report.</p>
+    </header>
+
+    <section class="stack is-md">
+      <h2>{`Today, ${dayName(data.today.asOf)}`}</h2>
+      <HeadlineNumbers numbers={data.today} />
+    </section>
+
+    <section class="stack is-md">
+      <h2>Quarterly Reports</h2>
+
+      <Empty e:if={data.reports.length === 0} variant="outline" class="flex-none"
+             title="No report is published yet." description="Each quarter's report appears here when it is published." />
+
+      <ul e:if={data.reports.length > 0} class="metrics-investors-report-list">
+        <li e:for={report of data.reports}>
+          <a class="card metrics-investors-report-link" href={`${data.investorPath}/reports/${report.id}`}>
+            <span class="metrics-investors-report-link-name">{report.name}</span>
+            <span class="metrics-investors-report-link-date">{`Published ${dayName(report.publishedOn)}`}</span>
+            <span class="metrics-investors-report-link-numbers">{numbersLine(report)}</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+  </div>
+</InvestorHome>

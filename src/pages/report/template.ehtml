@@ -1,0 +1,93 @@
+import "./style.css";
+import type { ReportData } from "./index";
+import { Badge } from "@elements/ui/badge";
+import { Button } from "@elements/ui/button";
+import { Card, CardContent } from "@elements/ui/card";
+import { dayName, paragraphs } from "../../format";
+import { ReportStatus } from "../../models";
+import type { ReportRow } from "../../rows";
+import { HeadlineNumbers } from "../../templates/headline-numbers";
+import { IncomeTable } from "../../templates/income-table";
+import { MonthsChart } from "../../templates/months-chart";
+
+/* The line under the title: when it was published, and the day its numbers are of. */
+function dateLine(report: ReportRow): string {
+  if (report.status === ReportStatus.Draft) {
+    return `Not published. The numbers are live, as of ${dayName(report.numbers.asOf)}.`;
+  }
+
+  return `Published ${dayName(report.publishedOn)}. The numbers are as of ${dayName(report.numbers.asOf)}.`;
+}
+
+function printReport(): void {
+  window.print();
+}
+
+/**
+ * The whole content of one report, as an investor reads it: the headline
+ * numbers, cash and recurring revenue by month, the quarter's income
+ * statement, and the three written sections. It prints on one or two
+ * pages. data is what the page's load function returns.
+ */
+<Report (
+  data: ReportData,
+)>
+  <article class="metrics-investors metrics-investors-report stack is-xl">
+    <div class="metrics-investors-report-actions">
+      <a class="link-action" href={data.backPath}>← All reports</a>
+      <Button variant="outline" size="sm" onclick={printReport}>Print</Button>
+    </div>
+
+    <header class="stack is-xs">
+      <p e:if={data.company !== ""} class="eyebrow">{data.company}</p>
+      <div class="cluster is-md items-center">
+        <h1>{data.title}</h1>
+        <Badge e:if={data.report.status === ReportStatus.Draft} variant="warning">Draft</Badge>
+      </div>
+      <p class="lede">{dateLine(data.report)}</p>
+    </header>
+
+    <HeadlineNumbers numbers={data.report.numbers} />
+
+    <div class="metrics-investors-report-charts">
+      <Card title="Cash" description="At the end of each month.">
+        <CardContent>
+          <MonthsChart months={data.report.numbers.months} series="cash" currency={data.report.numbers.currency} />
+        </CardContent>
+      </Card>
+
+      <Card title="Monthly recurring revenue" description="At the end of each month.">
+        <CardContent>
+          <MonthsChart months={data.report.numbers.months} series="mrr" currency={data.report.numbers.currency} />
+        </CardContent>
+      </Card>
+    </div>
+
+    <section class="stack is-md">
+      <h2>Income Statement</h2>
+      <IncomeTable
+        income={data.report.numbers.income}
+        currency={data.report.numbers.currency}
+        label={`${data.report.name}, to ${dayName(data.report.numbers.asOf)}`}
+      />
+    </section>
+
+    <section class="metrics-investors-report-written stack is-sm">
+      <h2>Highlights</h2>
+      <p e:for={text of paragraphs(data.report.highlights)}>{text}</p>
+      <p e:if={data.report.highlights === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    </section>
+
+    <section class="metrics-investors-report-written stack is-sm">
+      <h2>Lowlights</h2>
+      <p e:for={text of paragraphs(data.report.lowlights)}>{text}</p>
+      <p e:if={data.report.lowlights === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    </section>
+
+    <section class="metrics-investors-report-written stack is-sm">
+      <h2>Asks</h2>
+      <p e:for={text of paragraphs(data.report.asks)}>{text}</p>
+      <p e:if={data.report.asks === null} class="metrics-investors-report-unwritten">Not written yet.</p>
+    </section>
+  </article>
+</Report>

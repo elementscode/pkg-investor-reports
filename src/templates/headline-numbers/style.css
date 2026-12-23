@@ -1,0 +1,26 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* The six numbers in two rows of three, and three rows of two on a
+     narrow screen, so no row is left part empty. */
+  .metrics-investors-numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  @media (max-width: 48rem) {
+    .metrics-investors-numbers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
+  /* On paper the six numbers are two rows of three. */
+  @media print {
+    .metrics-investors-numbers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+  }
+}
