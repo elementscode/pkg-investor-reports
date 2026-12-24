@@ -246,7 +246,7 @@ The package awaits each hook.
 | `authorize` | `(action: InvestorReportsAction) => boolean \| Promise<boolean>` | Only `true` allows the action. The package asks it about a signed-in user. With nobody signed in the package throws a `ForbiddenError` and does not call the hook. |
 | `numbers` | `(quarter: Quarter) => ReportNumbers \| Promise<ReportNumbers>` | The headline numbers of a quarter as of its last day, or as of today for the running quarter. |
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | The income statement, the balance sheet as of the quarter's last day, and the cash flow statement. |
-| `currentUserId` | `() => string \| null \| Promise<string \| null>` | The id of the signed-in user, such as `session.isLoggedIn() ? session.userId() : null`. The package finds the holder whose `userId` is that id and shows that reader their own holding. |
+| `currentUserId` | `() => string \| null \| Promise<string \| null>` | The id of the signed-in user, such as `auth.currentUser()?.id ?? null` with `@elements/auth`. The package finds the holder whose `userId` is that id and shows that reader their own holding. |
 | `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | The users the cap table page offers to link a holder to, each `{ id, name }`. |
 | `onPublished` | `(data: ReportPublishedData) => unknown` | Called inside the transaction that publishes a report. A throw leaves the report a draft. |
 
