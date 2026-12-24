@@ -41,41 +41,129 @@ export interface Block {
 
 const SAFE_ADDRESS = /^(https:\/\/|http:\/\/|mailto:)/i;
 
-/* One styled piece of a line: code, a link, bold, or italic. */
-const STYLED = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+const WHITESPACE = /\s/;
 
 function plain(text: string): Span {
   return { text, bold: false, italic: false, code: false, href: "" };
 }
 
-/** The spans of one line of text. */
+/*
+ * Finds the next place at or after a position where a test holds, for
+ * positions that only go forward. It remembers the last answer, so every
+ * search of one line together reads each character once: a line of
+ * 200,000 "[" with no "]" is read once, not once for each "[".
+ */
+function forwardFinder(text: string, stops: (char: string) => boolean): (from: number) => number {
+  let searchedFrom = -1;
+  let found = -1;
+
+  return (from: number): number => {
+    // The last answer still holds when it lies at or after this position,
+    // and so does "none" from an earlier position.
+    if (searchedFrom !== -1 && from >= searchedFrom && (found === -1 || found >= from)) {
+      return found;
+    }
+
+    searchedFrom = from;
+    found = -1;
+
+    for (let at = from; at < text.length; at++) {
+      if (stops(text[at])) {
+        found = at;
+
+        break;
+      }
+    }
+
+    return found;
+  };
+}
+
+/**
+ * The spans of one line of text. A styled piece is `code`, a
+ * [link](address), **bold** or *italic*, each with at least one character
+ * inside and none of its own closing character. The line is read once from
+ * left to right, in time that grows with its length and no faster.
+ */
 export function spansOf(text: string): Span[] {
   const spans: Span[] = [];
+  const nextBacktick = forwardFinder(text, (char) => char === "`");
+  const nextBracket = forwardFinder(text, (char) => char === "]");
+  const nextStar = forwardFinder(text, (char) => char === "*");
+  const nextAddressEnd = forwardFinder(text, (char) => char === ")" || WHITESPACE.test(char));
   let from = 0;
+  let at = 0;
 
-  for (const match of text.matchAll(STYLED)) {
-    const at = match.index ?? 0;
-
+  // Writes the plain text before a styled piece, the piece, and moves past it.
+  function add(span: Span, end: number): void {
     if (at > from) {
       spans.push(plain(text.slice(from, at)));
     }
 
-    const [whole, code, linkText, address, bold, italic] = match;
+    spans.push(span);
+    from = end;
+    at = end;
+  }
 
-    if (code !== undefined) {
-      spans.push({ ...plain(code), code: true });
-    } else if (linkText !== undefined && SAFE_ADDRESS.test(address)) {
-      spans.push({ ...plain(linkText), href: address });
-    } else if (bold !== undefined) {
-      spans.push({ ...plain(bold), bold: true });
-    } else if (italic !== undefined) {
-      spans.push({ ...plain(italic), italic: true });
-    } else {
-      // A link whose address is not allowed stays as the text that was typed.
-      spans.push(plain(whole));
+  while (at < text.length) {
+    const char = text[at];
+
+    if (char === "`") {
+      const close = nextBacktick(at + 1);
+
+      if (close > at + 1) {
+        add({ ...plain(text.slice(at + 1, close)), code: true }, close + 1);
+
+        continue;
+      }
     }
 
-    from = at + whole.length;
+    if (char === "[") {
+      const close = nextBracket(at + 1);
+
+      if (close > at + 1 && text[close + 1] === "(") {
+        const end = nextAddressEnd(close + 2);
+
+        if (end > close + 2 && text[end] === ")") {
+          const address = text.slice(close + 2, end);
+
+          // A link whose address is not allowed stays as the text that was typed.
+          const span = SAFE_ADDRESS.test(address)
+            ? { ...plain(text.slice(at + 1, close)), href: address }
+            : plain(text.slice(at, end + 1));
+
+          add(span, end + 1);
+
+          continue;
+        }
+      }
+    }
+
+    if (char === "*") {
+      // Bold first: two stars, text with no star, two stars.
+      if (text[at + 1] === "*") {
+        const close = nextStar(at + 2);
+
+        if (close > at + 2 && text[close + 1] === "*") {
+          add({ ...plain(text.slice(at + 2, close)), bold: true }, close + 2);
+
+          continue;
+        }
+      }
+
+      // Italic: one star, text with no star, one star. A second star here
+      // is no italic, and it is not searched from, so each finder is only
+      // ever asked about a later position than the time before.
+      const close = text[at + 1] === "*" ? -1 : nextStar(at + 1);
+
+      if (close > at + 1) {
+        add({ ...plain(text.slice(at + 1, close)), italic: true }, close + 1);
+
+        continue;
+      }
+    }
+
+    at++;
   }
 
   if (from < text.length) {

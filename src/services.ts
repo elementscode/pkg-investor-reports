@@ -21,6 +21,7 @@ import {
   SavedHolding,
   ShareClass,
   ShareClassKind,
+  UPDATE_TEXT_MAX,
   isQuarter,
   quarterName,
   quarterOf,
@@ -242,13 +243,20 @@ export function draftReport(quarter: Quarter): Report {
 /**
  * Saves the written update of a draft and returns it. The text is stored
  * with no space at either end, and an empty text clears the update. A
- * published report is refused, because it no longer changes.
+ * published report is refused, because it no longer changes. A text of
+ * more than UPDATE_TEXT_MAX characters is refused before it is read.
  *
  * @server
  */
 export function saveUpdate(id: string, text: string | null): Report {
+  const typed = typeof text === "string" ? text : "";
+
+  if (typed.length > UPDATE_TEXT_MAX) {
+    throw new ValidationError("An update is at most 20,000 characters.");
+  }
+
   const report = requireReport(id);
-  const trimmed = (text ?? "").trim();
+  const trimmed = typed.trim();
 
   // The update is written only while the report is a draft, in the one
   // statement, so a report that is published at the same moment keeps its text.

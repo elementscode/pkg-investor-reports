@@ -470,6 +470,9 @@ export function pageQuery(page: number, edit: string = ""): string {
   return `?${query.toString()}`;
 }
 
+/** The most characters the written update of a report holds. */
+export const UPDATE_TEXT_MAX = 20000;
+
 /** The headings the editor offers to start an update with. */
 export const UPDATE_HEADINGS: string[] = ["Highlights", "Lowlights", "Asks"];
 

@@ -207,7 +207,7 @@ Each is imported from `@elements/investor-reports`.
 | `newestDraft()` | The draft of the newest quarter that has one, or undefined. | the caller authorizes |
 | `findReport(id)`, `findReportOfQuarter(quarter)` | The report, or undefined. | the caller authorizes |
 | `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. | the caller authorizes |
-| `saveUpdate(id, text)` | Saves the written update of a draft. Refuses a published report. | the caller authorizes |
+| `saveUpdate(id, text)` | Saves the written update of a draft, at most 20,000 characters. Refuses a published report. | the caller authorizes |
 | `publishReport(id, publishedAt?)` | Checks that the statements tie, stores the snapshot, marks the report published and calls `onPublished`, in one database transaction. Throws `ValidationError` with the sentences of `statementProblems` when they do not tie. No function changes a published report or makes it a draft again. | the caller authorizes |
 | `reportPublishedData(report)` | The data `onPublished` was given, for an app that sends the email again. Refuses a draft. | the caller authorizes |
 | `liveSnapshot(quarter)` | The numbers and statements from the hooks and the cap table as they are now. | the caller authorizes |
@@ -367,7 +367,7 @@ Schema `investorReports`. Every table also has `id`, `createdAt` and
 
 | Table | Columns | Rules |
 |---|---|---|
-| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (a `ReportStatus`), `updateText`, `snapshot jsonb` | `(year, quarter)` is unique. `status` is generated from `publishedAt`. `updateText` is Markdown or null. `snapshot` is a `ReportSnapshot` (a `version`, the statements, the cap table, the numbers), set for a published report and null for a draft. A published report shows the snapshot, never the live books. |
+| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (a `ReportStatus`), `updateText`, `snapshot jsonb` | `(year, quarter)` is unique. `status` is generated from `publishedAt`. `updateText` is Markdown of at most 20,000 characters (`UPDATE_TEXT_MAX`), or null. `snapshot` is a `ReportSnapshot` (a `version`, the statements, the cap table, the numbers), set for a published report and null for a draft. A published report shows the snapshot, never the live books. |
 | `shareClasses` | `name`, `kind` (a `ShareClassKind`), `position` | `name` is unique without regard to case. |
 | `holders` | `name`, `kind` (a `HolderKind`), `userId` | `name` is unique without regard to case. `userId` is the app's user who signs in as that holder, a UUID with no foreign key, unique. |
 | `holdings` | `holderId`, `shareClassId`, `shares`, `issuedOn`, `pricePerShareMicros` | One issue of shares of one class to one holder. `shares` is a `bigint` above zero. Both ids are foreign keys with `on delete restrict`. The price is in millionths of one unit of the currency. |

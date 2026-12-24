@@ -12,7 +12,7 @@ import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
 import { count, dayName, money } from "../../format";
-import { Quarter, ReportStatus, pageQuery, quarterName, startingHeadings } from "../../models";
+import { Quarter, ReportStatus, UPDATE_TEXT_MAX, pageQuery, quarterName, startingHeadings } from "../../models";
 import { publishDraft, saveReportUpdate, startReport } from "../../rpc";
 import type { ReportListItem } from "../../rows";
 import { HeadlineNumbers } from "../../templates/headline-numbers";
@@ -172,7 +172,12 @@ function listed(
               label="Update"
               description="Markdown: ## for a heading, - for a list, **bold**, [a link](https://example.com)."
             >
-              <Textarea value={editor.text} rows={10} oninput={() => editor.saved = false} />
+              <Textarea
+                value={editor.text}
+                rows={10}
+                maxlength={UPDATE_TEXT_MAX}
+                oninput={() => editor.saved = false}
+              />
             </Field>
           </FormSection>
 

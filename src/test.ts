@@ -17,6 +17,7 @@ import {
   ReportStatus,
   ShareClass,
   ShareClassKind,
+  UPDATE_TEXT_MAX,
   firstDayOfQuarter,
   lastDayOfQuarter,
   microsOf,
@@ -419,6 +420,122 @@ test("a link is kept only for an https, http or mailto address", () => {
   ]) {
     equal(spansOf(hostile).every((span) => span.href === ""), true);
   }
+});
+
+/* The expression spansOf used to read a line with, kept here to compare short lines against. */
+const OLD_STYLED = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+
+/* The pieces the old expression found in a short line, each as [text, kind, href]. */
+function oldSpansOf(text: string): string[][] {
+  const spans: string[][] = [];
+  let from = 0;
+
+  for (const match of text.matchAll(OLD_STYLED)) {
+    const at = match.index ?? 0;
+    const [whole, code, linkText, address, bold, italic] = match;
+
+    if (at > from) {
+      spans.push([text.slice(from, at), "plain", ""]);
+    }
+
+    if (code !== undefined) {
+      spans.push([code, "code", ""]);
+    } else if (linkText !== undefined && /^(https:\/\/|http:\/\/|mailto:)/i.test(address)) {
+      spans.push([linkText, "plain", address]);
+    } else if (bold !== undefined) {
+      spans.push([bold, "bold", ""]);
+    } else if (italic !== undefined) {
+      spans.push([italic, "italic", ""]);
+    } else {
+      spans.push([whole, "plain", ""]);
+    }
+
+    from = at + whole.length;
+  }
+
+  if (from < text.length) {
+    spans.push([text.slice(from), "plain", ""]);
+  }
+
+  return spans;
+}
+
+function kindOf(span: { bold: boolean; italic: boolean; code: boolean }): string {
+  return span.code ? "code" : span.bold ? "bold" : span.italic ? "italic" : "plain";
+}
+
+test("a line is read into the same spans as before, for every mix of its marks", () => {
+  const lines = [
+    "",
+    "plain",
+    "a `code` b **bold** c *italic* d [link](https://example.com) e",
+    "**a*",
+    "***a***",
+    "****",
+    "*a**b**c*",
+    "``",
+    "`a``b`",
+    "[]()",
+    "[a]()",
+    "[a](b c)",
+    "[a](javascript:x)",
+    "[a][b](https://example.com)",
+    "[[a](http://x.test)",
+    "[a](http://x.test",
+    "[a] (http://x.test)",
+    "* not a list here *",
+    "2 * 3 * 4",
+    "`*a*` *`b`* **`c`**",
+    "[**a**](mailto:a@example.com)",
+  ];
+
+  // Every line of up to six characters made of the marks and one letter.
+  const marks = ["`", "[", "]", "(", ")", "*", "a", " "];
+  let made = [""];
+
+  for (let length = 1; length <= 6; length++) {
+    made = made.flatMap((line) => marks.map((mark) => line + mark));
+    lines.push(...made.filter((_, index) => index % 7 === 0));
+  }
+
+  let different = 0;
+
+  for (const line of lines) {
+    const now = spansOf(line).map((span) => [span.text, kindOf(span), span.href]);
+
+    if (JSON.stringify(now) !== JSON.stringify(oldSpansOf(line))) {
+      different++;
+    }
+  }
+
+  equal(lines.length > 40000, true);
+  equal(different, 0);
+});
+
+test("a hostile line of 200,000 characters is read once, in the time of any other test", () => {
+  const size = 200000;
+
+  // Each line made the old expression search to the end of the line from every character.
+  const hostile = [
+    "[".repeat(size),
+    "`".repeat(size),
+    "*".repeat(size),
+    "[a](".repeat(size / 4),
+    "**a".repeat(size / 4) + "x",
+    "[a](b ".repeat(size / 8),
+    `# ${" ".repeat(size)}\u2028x`,
+    `1. ${" ".repeat(size)}\u2028x`,
+  ];
+
+  for (const line of hostile) {
+    equal(spansOf(line).map((span) => span.text).join("").length <= line.length, true);
+    equal(blocksOf(line).length > 0, true);
+  }
+
+  // A whole update of that size made of short hostile lines, as the page reads it.
+  const update = "[[[[[[[[ **a `b [c](d\n".repeat(size / 20);
+
+  equal(blocksOf(update).length, 1);
 });
 
 test("hostile text in an update is written as text and never as a tag", () => {
@@ -962,6 +1079,26 @@ test("investor-reports", () => {
     equal(findReport(report.id)?.updateText, "## Highlights\n\nRevenue grew 20%.");
     equal(saveUpdate(report.id, "   ").updateText, null);
     equal(saveUpdate(report.id, null).updateText, null);
+  });
+
+  test("an update of more than 20,000 characters is refused by saveUpdate and both rpc functions, and nothing is stored", async () => {
+    setUp();
+
+    const report = draftReport(Q1);
+    const most = "a".repeat(UPDATE_TEXT_MAX);
+
+    equal(UPDATE_TEXT_MAX, 20000);
+    equal(saveUpdate(report.id, most).updateText?.length, UPDATE_TEXT_MAX);
+
+    for (const long of [`${most}a`, " ".repeat(UPDATE_TEXT_MAX + 1), "[".repeat(200000)]) {
+      equal(await errorNameOf(() => saveUpdate(report.id, long)), "ValidationError");
+      equal(await errorNameOf(() => saveReportUpdate(report.id, long)), "ValidationError");
+      equal(await errorNameOf(() => publishDraft(report.id, long)), "ValidationError");
+    }
+
+    equal(await messageOf(() => saveReportUpdate(report.id, `${most}a`)), "An update is at most 20,000 characters.");
+    equal(findReport(report.id)?.updateText, most);
+    equal(findReport(report.id)?.status, ReportStatus.Draft);
   });
 
   test("a report whose balance sheet does not tie is not published, and the refusal names the identity", async () => {
