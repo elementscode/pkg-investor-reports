@@ -247,7 +247,7 @@ The package awaits each hook.
 | `numbers` | `(quarter: Quarter) => ReportNumbers \| Promise<ReportNumbers>` | The headline numbers of a quarter as of its last day, or as of today for the running quarter. |
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | The income statement, the balance sheet as of the quarter's last day, and the cash flow statement. |
 | `currentUserId` | `() => string \| null \| Promise<string \| null>` | The id of the signed-in user, such as `auth.currentUser()?.id ?? null` with `@elements/auth`. The package finds the holder whose `userId` is that id and shows that reader their own holding. |
-| `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | The users the cap table page offers to link a holder to, each `{ id, name }`. |
+| `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | The users the cap table page offers to link a holder to, each `{ id, name }`. `createHolder` links a holder to one of these users and to no other id. |
 | `onPublished` | `(data: ReportPublishedData) => unknown` | Called inside the transaction that publishes a report. A throw leaves the report a draft. |
 
 - `netBurnCents`, `mrrGrowthRate` and `customerChurnRate` are null when the

@@ -54,6 +54,7 @@ import {
   deleteHolding,
   draftReport,
   findReport,
+  listHolders,
   listHoldings,
   newestDraft,
   pageHoldings,
@@ -1246,6 +1247,42 @@ test("investor-reports", () => {
     equal(await messageOf(() => addHolder({ name: "Second Fund", kind: HolderKind.Investor, userId: PARTNER })), "That user is already linked to Fern Fund.");
     equal(await errorNameOf(() => addShareClass({ name: "  ", kind: ShareClassKind.Common })), "ValidationError");
     equal(await errorNameOf(() => addHolder({ name: "", kind: HolderKind.Founder })), "ValidationError");
+  });
+
+  test("createHolder links a holder only to a user the app's users hook lists", async () => {
+    let asked = 0;
+
+    setUp({
+      users: async () => {
+        asked++;
+        await Promise.resolve();
+
+        return [{ id: PARTNER, name: "Fern Partner" }];
+      },
+    });
+
+    const holderNames = () => listHolders().map((holder) => holder.name).sort();
+    const before = holderNames();
+
+    // An id that is no user of the app, and text that is no id.
+    for (const userId of [STRANGER, STRANGER.toUpperCase(), "not-an-id", `${PARTNER} `]) {
+      equal(await errorNameOf(() => createHolder({ name: "Odd Fund", kind: HolderKind.Investor, userId })), "ValidationError");
+    }
+
+    equal(holderNames(), before);
+
+    equal(createHolder({ name: "Fern Fund", kind: HolderKind.Investor, userId: PARTNER }).userId, PARTNER);
+    equal(asked, 5);
+
+    // A holder with no user needs no list, and the app's own code links any user.
+    equal(createHolder({ name: "Sol Angel", kind: HolderKind.Investor }).userId, null);
+    equal(createHolder({ name: "Ada Founder", kind: HolderKind.Founder, userId: "" }).userId, null);
+    equal(asked, 5);
+    equal(addHolder({ name: "Seeded Fund", kind: HolderKind.Investor, userId: STRANGER }).userId, STRANGER);
+
+    // With no users hook the page offers no user, and none is linked.
+    setUp();
+    equal(await errorNameOf(() => createHolder({ name: "Late Fund", kind: HolderKind.Investor, userId: PARTNER })), "ValidationError");
   });
 
   test("each enum value is stored and read back", () => {

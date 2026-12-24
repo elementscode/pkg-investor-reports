@@ -1,4 +1,5 @@
-import { authorize } from "./configure";
+import { ValidationError } from "@elements/app";
+import { authorize, holderUsers } from "./configure";
 import {
   Holder,
   Holding,
@@ -74,14 +75,23 @@ export function createShareClass(input: NewShareClass): ShareClass {
 }
 
 /**
- * Adds a holder to the cap table.
+ * Adds a holder to the cap table. A `userId` links the holder to a user,
+ * who then sees the holding as their own, so it must be the id of a user
+ * the app's `users` hook lists: the users the cap table page offers. Any
+ * other id is refused, and so is every id in an app that passed no hook.
  *
  * @rpc
  */
 export function createHolder(input: NewHolder): Holder {
   authorize(InvestorReportsAction.Manage);
 
-  return addHolder(input);
+  const userId = input.userId ? input.userId : null;
+
+  if (userId !== null && !holderUsers().some((user) => user.id === userId)) {
+    throw new ValidationError("Choose a user from the list.");
+  }
+
+  return addHolder({ name: input.name, kind: input.kind, userId });
 }
 
 /**
