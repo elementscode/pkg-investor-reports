@@ -1,6 +1,7 @@
 {
   name: "@elements/investor-reports",
   description: "Quarterly investor reports and the cap table: financial statements, headline numbers and a written investor update that a founder publishes for investors to read.",
+  keywords: ["investor relations", "shareholders", "capitalization table", "equity", "ownership"],
   version: "0.1.0",
 
   package: {
