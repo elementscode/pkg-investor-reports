@@ -185,33 +185,33 @@ nobody unless the app sends from `onPublished`: see Emails.
 
 Each is imported from `@elements/investor-reports`.
 
-| Function | Result |
-|---|---|
-| `pageReports(page?, status?, pageSize?)` | `{ reports, total, page, pageSize }`, the newest quarter first, `PAGE_SIZE` (25) to a page. `ReportStatus.Published` keeps the reports an investor reads. |
-| `newestDraft()` | The draft of the newest quarter that has one, or undefined. |
-| `findReport(id)`, `findReportOfQuarter(quarter)` | The report, or undefined. |
-| `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. |
-| `saveUpdate(id, text)` | Saves the written update of a draft. Refuses a published report. |
-| `publishReport(id, publishedAt?)` | Checks that the statements tie, stores the snapshot, marks the report published and calls `onPublished`, in one database transaction. Throws `ValidationError` with the sentences of `statementProblems` when they do not tie. No function changes a published report or makes it a draft again. |
-| `reportPublishedData(report)` | The data `onPublished` was given, for an app that sends the email again. Refuses a draft. |
-| `liveSnapshot(quarter)` | The numbers and statements from the hooks and the cap table as they are now. |
-| `reportContent(report)` | The snapshot of a published report, or `liveSnapshot` for a draft. |
-| `statementProblems(statements)` | One sentence for each rule the statements break. Total assets equal liabilities plus equity. Closing cash equals opening cash plus each cash flow section's total. Each total equals the sum of its lines, gross profit is revenue less cost of sales, and net income is gross profit less operating expenses. |
-| `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. |
-| `pageHoldings(page?, pageSize?)` | `{ holdings, total, page, pageSize }`, the oldest issue first, each with `holderName` and `shareClassName`. |
-| `addShareClass({ name, kind })`, `addHolder({ name, kind, userId? })` | Add a share class with a `ShareClassKind`, or a holder with a `HolderKind`. Refuse a name that is taken. |
-| `saveHolding({ holderId, shareClassId, shares, issuedOn?, pricePerShareMicros?, id? })` | Adds a holding, or with an `id` changes that holding. `issuedOn` is text such as `"2026-03-01"`. |
-| `deleteHolding(id)` | Deletes a holding. |
-| `currentCapTable()` | The classes with the shares issued in each, the holders with their shares in each class, and the total. A percentage is of every share of every class, the option pool included. |
-| `capTableOf(classes, holders, holdings)` | The cap table of the rows passed to it. |
-| `ownHoldingsOf(capTable, userId)` | The holdings of the holder linked to a user, one row for each class. |
-| `withoutUserIds(capTable)` | The cap table with every `userId` null. No page sends a `userId` to a browser. |
-| `currentReader()`, `rowFor(report, reader)`, `capTableFor(capTable, reader)` | A report as a page shows it to one reader. |
-| `blocksOf(text)`, `spansOf(text)` | The blocks and spans of an update's Markdown: headings, paragraphs, bullet and numbered lists, bold, italic, code and links. A link is kept only when its address starts with `https://`, `http://` or `mailto:`. |
-| `microsOf(price)`, `priceOf(micros)` | A typed share price in millionths, and back. `microsOf("0.0001")` is `100`. |
-| `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding` | The `@rpc` functions the pages call. Each asks `authorize(Manage)` first. |
-| `pageQuery(page, edit?)` | The query that links to one page of a list, such as `?page=2`. |
-| `quarterOf`, `quarterBefore`, `quarterYearBefore`, `monthsOfQuarter`, `firstDayOfQuarter`, `lastDayOfQuarter`, `quarterName`, `quartersToDraft` | Quarter arithmetic. A `Quarter` is `{ year, quarter }`. |
+| Function | Result | Access |
+|---|---|---|
+| `pageReports(page?, status?, pageSize?)` | `{ reports, total, page, pageSize }`, the newest quarter first, `PAGE_SIZE` (25) to a page. `ReportStatus.Published` keeps the reports an investor reads. | the caller authorizes |
+| `newestDraft()` | The draft of the newest quarter that has one, or undefined. | the caller authorizes |
+| `findReport(id)`, `findReportOfQuarter(quarter)` | The report, or undefined. | the caller authorizes |
+| `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. | the caller authorizes |
+| `saveUpdate(id, text)` | Saves the written update of a draft. Refuses a published report. | the caller authorizes |
+| `publishReport(id, publishedAt?)` | Checks that the statements tie, stores the snapshot, marks the report published and calls `onPublished`, in one database transaction. Throws `ValidationError` with the sentences of `statementProblems` when they do not tie. No function changes a published report or makes it a draft again. | the caller authorizes |
+| `reportPublishedData(report)` | The data `onPublished` was given, for an app that sends the email again. Refuses a draft. | the caller authorizes |
+| `liveSnapshot(quarter)` | The numbers and statements from the hooks and the cap table as they are now. | the caller authorizes |
+| `reportContent(report)` | The snapshot of a published report, or `liveSnapshot` for a draft. | the caller authorizes |
+| `statementProblems(statements)` | One sentence for each rule the statements break. Total assets equal liabilities plus equity. Closing cash equals opening cash plus each cash flow section's total. Each total equals the sum of its lines, gross profit is revenue less cost of sales, and net income is gross profit less operating expenses. | reads no data |
+| `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. | the caller authorizes |
+| `pageHoldings(page?, pageSize?)` | `{ holdings, total, page, pageSize }`, the oldest issue first, each with `holderName` and `shareClassName`. | the caller authorizes |
+| `addShareClass({ name, kind })`, `addHolder({ name, kind, userId? })` | Add a share class with a `ShareClassKind`, or a holder with a `HolderKind`. Refuse a name that is taken. | the caller authorizes |
+| `saveHolding({ holderId, shareClassId, shares, issuedOn?, pricePerShareMicros?, id? })` | Adds a holding, or with an `id` changes that holding. `issuedOn` is text such as `"2026-03-01"`. | the caller authorizes |
+| `deleteHolding(id)` | Deletes a holding. | the caller authorizes |
+| `currentCapTable()` | The classes with the shares issued in each, the holders with their shares in each class, and the total. A percentage is of every share of every class, the option pool included. | the caller authorizes |
+| `capTableOf(classes, holders, holdings)` | The cap table of the rows passed to it. | reads no data |
+| `ownHoldingsOf(capTable, userId)` | The holdings of the holder linked to a user, one row for each class. | reads no data |
+| `withoutUserIds(capTable)` | The cap table with every `userId` null. No page sends a `userId` to a browser. | reads no data |
+| `currentReader()`, `rowFor(report, reader)`, `capTableFor(capTable, reader)` | A report as a page shows it to one reader. | the caller authorizes |
+| `blocksOf(text)`, `spansOf(text)` | The blocks and spans of an update's Markdown: headings, paragraphs, bullet and numbered lists, bold, italic, code and links. A link is kept only when its address starts with `https://`, `http://` or `mailto:`. | reads no data |
+| `microsOf(price)`, `priceOf(micros)` | A typed share price in millionths, and back. `microsOf("0.0001")` is `100`. | reads no data |
+| `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding` | The `@rpc` functions the pages call. Each asks `authorize(Manage)` first. | checks access itself |
+| `pageQuery(page, edit?)` | The query that links to one page of a list, such as `?page=2`. | reads no data |
+| `quarterOf`, `quarterBefore`, `quarterYearBefore`, `monthsOfQuarter`, `firstDayOfQuarter`, `lastDayOfQuarter`, `quarterName`, `quartersToDraft` | Quarter arithmetic. A `Quarter` is `{ year, quarter }`. | reads no data |
 
 | Template import | Tag | Attributes |
 |---|---|---|
