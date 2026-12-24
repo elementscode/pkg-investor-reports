@@ -30,22 +30,38 @@ other key, which has a default.
 ### Setup
 
 ```ts setup/packages.ts
-import { session } from "@elements/app";
 import config from "#config";
+import * as auth from "@elements/auth";
 import * as investorReports from "@elements/investor-reports";
+import { InvestorReportsAction } from "@elements/investor-reports/models";
 import { reportNumbers, reportStatements } from "#app/shared/reports";
 
+function authorize(action: InvestorReportsAction): boolean {
+  const roles = auth.requireUser().roles;
+
+  switch (action) {
+    case InvestorReportsAction.Manage:
+      return roles.includes("owner");
+
+    case InvestorReportsAction.Read:
+      return roles.includes("owner") || roles.includes("investor");
+
+    default:
+      return false;
+  }
+}
+
 investorReports.configure(config.investorReports, {
-  authorize: () => session.isLoggedIn(),
+  authorize,
   numbers: reportNumbers,
   statements: reportStatements,
 });
 ```
 
 `authorize`, `numbers` and `statements` are required: with no `authorize`
-every page refuses, and a draft throws without the other two. This
-`authorize` lets every signed-in user draft and publish. Hooks below has
-`app/shared/reports.ts`.
+every page refuses, and a draft throws without the other two.
+`auth.requireUser` reads the signed-in user with their roles from the app's
+users table. Hooks below has `app/shared/reports.ts`.
 
 ### Routes
 
@@ -227,7 +243,7 @@ The package awaits each hook.
 
 | Hook | Type | Meaning |
 |---|---|---|
-| `authorize` | `(action: InvestorReportsAction) => boolean \| Promise<boolean>` | Only `true` allows the action. A hook may throw `AuthError` so a person who is not signed in is sent to sign in. |
+| `authorize` | `(action: InvestorReportsAction) => boolean \| Promise<boolean>` | Only `true` allows the action. The package asks it about a signed-in user. With nobody signed in the package throws a `ForbiddenError` and does not call the hook. |
 | `numbers` | `(quarter: Quarter) => ReportNumbers \| Promise<ReportNumbers>` | The headline numbers of a quarter as of its last day, or as of today for the running quarter. |
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | The income statement, the balance sheet as of the quarter's last day, and the cash flow statement. |
 | `currentUserId` | `() => string \| null \| Promise<string \| null>` | The id of the signed-in user, such as `session.isLoggedIn() ? session.userId() : null`. The package finds the holder whose `userId` is that id and shows that reader their own holding. |
