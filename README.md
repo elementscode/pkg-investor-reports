@@ -275,8 +275,8 @@ Each page's `index.ts` exports `load` (default), the data type and the
 | `@elements/investor-reports/pages/investor-home` | `<InvestorHome>` | `InvestorHomeData` | `report: (id: string) => string` | `Read` |
 
 - An app with the investor home routes the report page a second time, such
-  as `/investors/reports/:id`, in a wrapper that passes
-  `back: "/investors"`.
+  as `/investors/reports/:id`, in a page of the app that shows the package's
+  page and passes `back: "/investors"`.
 - `Read` allows both an investor and the founder, so an app's route for an
   investor's page checks the investor role before it calls `load`.
 - A list holds 25 rows and reads the `page` query. The reports page reads
