@@ -3,10 +3,27 @@
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* On a screen the four numbers are laid out by the stat-cards class of
-     @elements/ui. On paper they are one row. */
+  /* The four numbers are two to a row, and one row in a window wide
+     enough for four, so no number is alone on a row. On a phone each has
+     its own row. On paper they are one row. */
+  .investor-reports-numbers.stat-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 72rem) {
+    .investor-reports-numbers.stat-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .investor-reports-numbers.stat-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media print {
-    .investor-reports-numbers {
+    .investor-reports-numbers.stat-cards {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--space-2);
     }
