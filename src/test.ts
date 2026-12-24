@@ -1,6 +1,6 @@
-import { Request, Response, db, test, equal } from "@elements/app";
+import { ForbiddenError, Request, Response, db, session, test, equal } from "@elements/app";
 import { capTableOf, ownHoldingsOf } from "./cap-table";
-import { InvestorReportsHooks, InvestorReportsOptions, configure } from "./configure";
+import { InvestorReportsHooks, InvestorReportsOptions, configure as configurePackage } from "./configure";
 import { ReportPublishedBody } from "./emails/published/template";
 import { burningNumbers, growingNumbers, tiedStatements, untiedBalanceSheet, untiedCashFlow } from "./fixtures";
 import { amount, sharePercent } from "./format";
@@ -63,6 +63,7 @@ import {
   saveHolding,
   saveUpdate,
 } from "./services";
+import * as rpc from "./rpc";
 import { balanceRows, cashFlowRows, incomeRows } from "./statement-rows";
 import { statementProblems } from "./statements";
 import { UpdateText } from "./templates/update-text";
@@ -109,6 +110,16 @@ function openHooks(more: InvestorReportsHooks = {}): InvestorReportsHooks {
     statements: tiedStatements,
     ...more,
   };
+}
+
+/*
+ * Configures the package and signs the test in as the partner, because
+ * the package asks the authorize hook only about a signed-in user. A test
+ * of a person who is not signed in calls session.logout() after it.
+ */
+function configure(options?: InvestorReportsOptions, hooks?: InvestorReportsHooks): void {
+  session.login(PARTNER);
+  configurePackage(options, hooks);
 }
 
 function setUp(more: InvestorReportsHooks = {}, options: InvestorReportsOptions = {}): void {
@@ -476,6 +487,75 @@ test("investor-reports", () => {
 
     equal(reportCount(), 0);
     equal(currentCapTable().classes.length, 0);
+  });
+
+  test("with nobody signed in and a hook that allows everything, every page and rpc function refuses and nothing is written", async () => {
+    let asked = 0;
+
+    setUp();
+
+    const report = draftReport(Q1);
+    const published = await publishReport(draftReport(Q2).id);
+    const common = addShareClass({ name: "Common", kind: ShareClassKind.Common });
+    const ada = addHolder({ name: "Ada", kind: HolderKind.Founder });
+    const holding = saveHolding({ holderId: ada.id, shareClassId: common.id, shares: 100 });
+
+    session.logout();
+
+    configurePackage({ capTableVisibility: CapTableVisibility.Full }, openHooks({
+      authorize: () => {
+        asked++;
+
+        return true;
+      },
+      currentUserId: () => PARTNER,
+    }));
+
+    // Every @rpc function of the package, by its name.
+    const rpcCalls: Record<string, () => unknown> = {
+      startReport: () => rpc.startReport({ year: 2025, quarter: 4 }),
+      saveReportUpdate: () => rpc.saveReportUpdate(report.id, "Text"),
+      publishDraft: () => rpc.publishDraft(report.id, "Text"),
+      createShareClass: () => rpc.createShareClass({ name: "Preferred", kind: ShareClassKind.Preferred }),
+      createHolder: () => rpc.createHolder({ name: "Ben", kind: HolderKind.Founder }),
+      saveCapTableHolding: () => {
+        return rpc.saveCapTableHolding({ id: holding.id, holderId: ada.id, shareClassId: common.id, shares: 999 });
+      },
+      removeHolding: () => rpc.removeHolding(holding.id),
+    };
+
+    // The load function of every page folder, by the folder's name.
+    const pageCalls: Record<string, () => unknown> = {
+      reports: () => loadReports(NO_PARAMS, RES),
+      report: () => loadReport(requestFor(published.id), RES),
+      "investor-home": () => loadInvestorHome(NO_PARAMS, RES),
+      "cap-table": () => loadCapTable(NO_PARAMS, RES),
+    };
+
+    equal(Object.keys(rpcCalls).sort(), Object.keys(rpc).filter((name) => !name.endsWith("Async")).sort());
+    equal(Object.keys(pageCalls).sort(), ["cap-table", "investor-home", "report", "reports"]);
+
+    for (const [name, call] of [...Object.entries(rpcCalls), ...Object.entries(pageCalls)]) {
+      let thrown: unknown = null;
+
+      try {
+        await call();
+      } catch (error) {
+        thrown = error;
+      }
+
+      equal(thrown instanceof ForbiddenError, true, `${name} threw ${thrown}`);
+      equal((thrown as Error).message, "", `${name} refuses with a bare ForbiddenError`);
+    }
+
+    equal(asked, 0);
+
+    // Nothing was written: no third report, no update, no publication, no change to the cap table.
+    equal(reportCount(), 2);
+    equal(findReport(report.id)?.updateText, null);
+    equal(findReport(report.id)?.status, ReportStatus.Draft);
+    equal(currentCapTable().classes.length, 1);
+    equal(currentCapTable().totalShares, 100);
   });
 
   test("a hook that refuses Manage refuses the founder's pages and every rpc function, and not a reader", async () => {

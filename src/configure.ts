@@ -1,4 +1,4 @@
-import { ForbiddenError } from "@elements/app";
+import { ForbiddenError, session } from "@elements/app";
 import {
   CapTableVisibility,
   FinancialStatements,
@@ -36,7 +36,9 @@ export interface InvestorReportsHooks {
    * Decides whether the current session may take an action. It is given
    * the action and returns true to allow it. Any other result refuses:
    * false, nothing, or a throw. Every page's load and every rpc function
-   * calls it first. With no `authorize` passed, they refuse.
+   * asks it first. With no `authorize` passed, they refuse. It is asked
+   * only about a signed-in user: with nobody signed in, the package
+   * refuses and does not call it.
    */
   authorize?: (action: InvestorReportsAction) => boolean | Promise<boolean>;
 
@@ -124,14 +126,23 @@ export function investorReportsOptions(): InvestorReportsSettings {
   return options;
 }
 
+/*
+ * The actions the hook is asked about when nobody is signed in. There is
+ * none: a report, the numbers and the cap table are for the founder and
+ * the investors, so both actions need a user, and the package has no page
+ * a person opens without signing in.
+ */
+const PUBLIC_ACTIONS: readonly InvestorReportsAction[] = [];
+
 /**
  * Throws a ForbiddenError unless the app's `authorize` hook returns true
  * for the action. The package decides: a hook that returns false or
  * nothing refuses, and so does no hook. The hook's answer is waited for,
  * so a hook that reads the user's roles from the database refuses before
- * anything is loaded or written. An error the hook throws, such as
- * AuthError for a person who is not signed in, is passed on unchanged.
- * The build sends each call to authorizeAsync and awaits it.
+ * anything is loaded or written. With nobody signed in it is a
+ * ForbiddenError before the hook is called. An error the hook throws is
+ * passed on unchanged. The build sends each call to authorizeAsync and
+ * awaits it.
  *
  * @server
  * @redirect to=authorizeAsync
@@ -142,6 +153,12 @@ export function authorize(action: InvestorReportsAction): void {
 
 /** @server */
 export async function authorizeAsync(action: InvestorReportsAction): Promise<void> {
+  // The hook never decides for nobody: a hook that allows everything
+  // still opens nothing to a person who is not signed in.
+  if (!session.isLoggedIn() && !PUBLIC_ACTIONS.includes(action)) {
+    throw new ForbiddenError();
+  }
+
   if (!hooks.authorize) {
     throw new ForbiddenError(
       "@elements/investor-reports: pass an authorize function to investorReports.configure() " +
@@ -170,6 +187,10 @@ export function allows(action: InvestorReportsAction): boolean {
 
 /** @server */
 export async function allowsAsync(action: InvestorReportsAction): Promise<boolean> {
+  if (!session.isLoggedIn() && !PUBLIC_ACTIONS.includes(action)) {
+    return false;
+  }
+
   if (!hooks.authorize) {
     return false;
   }
