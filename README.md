@@ -188,9 +188,9 @@ export function reportStatements(quarter: Quarter): FinancialStatements {
 ```
 
 The saas scaffold fills `statements` from `@elements/accounting-ledger` in
-`apps/saas/app/shared/investors/statements.ts`, and `numbers` from
+`app/shared/investors/statements.ts` of the saas scaffold, and `numbers` from
 `@elements/metrics-cash` and `@elements/metrics-saas` in
-`apps/saas/app/shared/investors/numbers.ts`.
+`app/shared/investors/numbers.ts` of the saas scaffold.
 
 `currentUserId` finds the holder a reader is, for the reader's own holding.
 Add it to the hooks of the `configure` call:
@@ -203,9 +203,9 @@ Publishing a report emails nobody. `onPublished` is the hook in which the
 app sends the email to its investors, and "Emails" has the template, the job
 and the hook.
 
-The saas scaffold shows this package in a full app:
-`apps/saas/setup/packages.ts` and
-`apps/saas/app/pages/investor-reports/reports/template.ehtml`.
+`elements scaffold show saas` describes the saas scaffold, which uses this
+package in `setup/packages.ts` and
+`app/pages/investor-reports/reports/template.ehtml`.
 
 ## Exports
 
@@ -395,8 +395,9 @@ the job worker, which `elements logs -service job` prints.
 
 A real app sends it with `@elements/email`, which adds a layout, a record of
 each message and a suppression list. The saas scaffold does, in
-`apps/saas/app/jobs/send-report-published.ts`. `reportPublishedData(report)`
-returns the same data for an app that sends the email again.
+`app/jobs/send-report-published.ts` of the saas scaffold.
+`reportPublishedData(report)` returns the same data for an app that sends the
+email again.
 
 ## Permissions
 
