@@ -67,16 +67,14 @@ export default function route(req: Request, res: Response) {
 ```
 
 ```ehtml app/pages/reports/list/template.ehtml
-import "#app/shared/styles/page.css";
+import "./style.css";
 import type { ReportsData } from "@elements/investor-reports/pages/reports";
 import { Reports } from "@elements/investor-reports/pages/reports/template";
 
 <html lang="en" (
   data: ReportsData,
 )>
-  <head>
-    <title>{data.title}</title>
-  </head>
+  <head><title>{data.title}</title></head>
   <body>
     <Reports
       {data}
@@ -89,7 +87,11 @@ import { Reports } from "@elements/investor-reports/pages/reports/template";
 </html>
 ```
 
-The report page is the same two files with `load`, `ReportData` and
+```css app/pages/reports/list/style.css
+@import "#app/shared/styles/page.css";
+```
+
+The report page is the same three files with `load`, `ReportData` and
 `<Report {data} links={{ back: "/reports" }} />`. Its `load` reads the
 `:id` segment, a UUID. Pages has the cap table page and the investor home,
 with the `links` of each.
