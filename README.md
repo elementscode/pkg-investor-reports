@@ -92,37 +92,11 @@ import { Reports } from "@elements/investor-reports/pages/reports/template";
 </html>
 ```
 
-The id of a report is a UUID, and the report page's `load` reads it from the
-`:id` segment.
-
-```ts app/pages/reports/report/index.ts
-import { Request, Response } from "@elements/app";
-import load from "@elements/investor-reports/pages/report";
-import html from "./template";
-
-export default function route(req: Request, res: Response) {
-  return new html({ data: load(req, res) });
-}
-```
-
-```ehtml app/pages/reports/report/template.ehtml
-import "#app/shared/styles/page.css";
-import type { ReportData } from "@elements/investor-reports/pages/report";
-import { Report } from "@elements/investor-reports/pages/report/template";
-
-<html lang="en" (
-  data: ReportData,
-)>
-  <head>
-    <title>{data.title}</title>
-  </head>
-  <body>
-    <Report {data} links={{ back: "/reports" }} />
-  </body>
-</html>
-```
-
-The other two pages have the same two files:
+The report page is the same two files under `app/pages/reports/report`, with
+`load` and `ReportData` from `@elements/investor-reports/pages/report` and
+`<Report {data} links={{ back: "/reports" }} />` from its `/template`. The
+id of a report is a UUID, and `load` reads it from the `:id` segment. The
+other two pages:
 
 - `app.route("/cap-table", capTable)`: `<CapTable>` from `pages/cap-table`,
   with `links={{ reports: "/reports" }}`. Its address replaces
@@ -143,7 +117,10 @@ The other two pages have the same two files:
 
 A draft reads its headline numbers from `numbers` and its three statements
 from `statements`. An app with no ledger and no metrics package returns
-figures of zero, as below. An amount is an integer of cents.
+figures of zero, as below. An amount is an integer of cents. A `Quarter` is
+`{ year, quarter }`, such as `{ year: 2026, quarter: 3 }`. Each empty list
+of a statement holds lines of `{ label, cents }`, and `cashFlow.sections`
+holds `{ label, lines, totalCents }`.
 
 ```ts app/shared/reports.ts
 import { firstDayOfQuarter, lastDayOfQuarter, quarterName } from "@elements/investor-reports/models";
@@ -222,59 +199,51 @@ Add it to the hooks of the `configure` call:
   currentUserId: () => (session.isLoggedIn() ? session.userId() : null),
 ```
 
+Publishing a report emails nobody. `onPublished` is the hook in which the
+app sends the email to its investors, and "Emails" has the template, the job
+and the hook.
+
 The saas scaffold shows this package in a full app:
 `apps/saas/setup/packages.ts` and
 `apps/saas/app/pages/investor-reports/reports/template.ehtml`.
 
-## Tables
+## Exports
 
-Schema `investorReports`. Every table also has `id`, `createdAt` and
-`updatedAt`.
-
-| Table | Columns |
+| Function | What it does |
 |---|---|
-| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (`reportStatus`, generated), `updateText`, `snapshot jsonb` |
-| `shareClasses` | `name`, `kind` (`shareClassKind`), `position` |
-| `holders` | `name`, `kind` (`holderKind`), `userId` |
-| `holdings` | `holderId`, `shareClassId`, `shares`, `issuedOn`, `pricePerShareMicros` |
+| `pageReports(page?, status?, pageSize?)` | One page of the reports, the newest quarter first: `{ reports, total, page, pageSize }`. With `ReportStatus.Published`, the reports an investor reads. A page holds `PAGE_SIZE` (25) rows unless `pageSize` says otherwise. |
+| `newestDraft()` | The draft of the newest quarter that has one, or undefined. |
+| `findReport(id)`, `findReportOfQuarter(quarter)` | The report with an id, or of a quarter, or undefined. |
+| `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. |
+| `saveUpdate(id, text)` | Saves the written update of a draft. A published report is refused. |
+| `publishReport(id, publishedAt?)` | Checks that the statements tie, stores the snapshot, marks the report published and calls `onPublished`, in one database transaction. It sends no email. No function changes a published report or makes it a draft again. |
+| `reportPublishedData(report)` | What the email about a published report says. A draft is refused. |
+| `liveSnapshot(quarter)` | The numbers and statements from the hooks and the cap table as they are now. |
+| `reportContent(report)` | The snapshot of a published report, or `liveSnapshot` for a draft. |
+| `statementProblems(statements)` | The sentences for what does not tie. |
+| `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. |
+| `pageHoldings(page?, pageSize?)` | One page of the holdings, the oldest issue first, each with `holderName` and `shareClassName`: `{ holdings, total, page, pageSize }`. |
+| `addShareClass(input)`, `addHolder(input)` | Add a share class, from `{ name, kind }` with a `ShareClassKind`, or a holder, from `{ name, kind, userId? }` with a `HolderKind`. A name that is taken is refused. |
+| `saveHolding(input)` | Adds a holding, or with an `id` changes that holding. `input` is `{ holderId, shareClassId, shares, issuedOn?, pricePerShareMicros?, id? }`, with `issuedOn` as `"2026-03-01"`. |
+| `deleteHolding(id)` | Deletes a holding. |
+| `currentCapTable()` | The cap table as the holdings stand now: the classes in their order with the shares issued in each, the holders with their shares in each class, and the total. A percentage is the shares as a fraction of every share of every class, the option pool's shares included. |
+| `capTableOf(classes, holders, holdings)` | The cap table of the rows passed to it. |
+| `ownHoldingsOf(capTable, userId)` | What the holder linked to a user holds, one row for each class. |
+| `withoutUserIds(capTable)` | The cap table with every `userId` set to null. No page sends a holder's `userId` to a browser. |
+| `currentReader()`, `rowFor(report, reader)`, `capTableFor(capTable, reader)` | A report as a page shows it to one reader. |
+| `blocksOf(text)`, `spansOf(text)` | The blocks and spans of an update's Markdown: headings (`#`, `##`, `###`), paragraphs, bullet lists, numbered lists, `**bold**`, `*italic*`, `` `code` `` and links. A link is kept only when its address starts with `https://`, `http://` or `mailto:`. |
+| `microsOf(price)`, `priceOf(micros)` | A typed share price in millionths, and back. `microsOf("0.0001")` is `100`. |
+| `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding` | The rpc functions the pages call. Each calls `authorize(Manage)` first. |
+| `pageQuery(page, edit?)` | The link to one page of a list, a query such as `?page=2`, exported from `./models`. |
+| `quarterOf`, `quarterBefore`, `quarterYearBefore`, `monthsOfQuarter`, `firstDayOfQuarter`, `lastDayOfQuarter`, `quarterName`, `quartersToDraft` | Quarter arithmetic, exported from `./models`. |
 
-- One report a quarter: `(year, quarter)` is unique.
-- `status` is generated from `publishedAt`: `published` when the report has
-  the time it was published, `draft` when it has none.
-- `updateText` is the written update as Markdown, null until the founder
-  writes it.
-- `snapshot` holds a published report as of publication, in the form of
-  `ReportSnapshot`: a `version`, the statements, the cap table and the
-  headline numbers. A published report shows this copy and never the live
-  books or the live cap table. A check keeps `snapshot` set for a published
-  report and null for a draft.
-- A share class name and a holder name are each unique without regard to case.
-- `holders.userId` is the id of the app's user who signs in as that holder,
-  a UUID with no foreign key. One user is linked to at most one holder.
-- A holding is one issue of shares of one class to one holder. `shares` is a
-  `bigint` above zero. `holderId` and `shareClassId` are foreign keys with
-  `on delete restrict`.
-- `pricePerShareMicros` is the price of one share in millionths of one unit
-  of the currency, in a `bigint`. A share issued at $0.0001 is `100`.
-- No percentage is stored. `capTableOf` computes each percentage from the
-  holdings when the cap table is read.
-
-## Enums
-
-| Postgres type | TypeScript `enum` | Values |
+| Template import | Tag | Attributes |
 |---|---|---|
-| `investorReports.reportStatus` | `ReportStatus` | `draft`, `published` |
-| `investorReports.shareClassKind` | `ShareClassKind` | `common`, `preferred`, `optionPool` |
-| `investorReports.holderKind` | `HolderKind` | `founder`, `investor`, `employee`, `pool` |
-
-## Configuration
-
-`configure(opts?: InvestorReportsOptions, hooks?: InvestorReportsHooks): void`
-
-| Option | Type | Default | What it sets |
-|---|---|---|---|
-| `company` | `string` | `""` | The company's name, written at the top of a report. |
-| `capTableVisibility` | `"full"` or `"ownOnly"` | `"full"` | What a reader who cannot manage sees of the cap table. `full` shows every holder by name. `ownOnly` shows the reader's own holding and no other holder. `configure` throws for any other value. |
+| `@elements/investor-reports/templates/headline-numbers` | `<HeadlineNumbers>` | `numbers` |
+| `@elements/investor-reports/templates/statement-table` | `<StatementTable>` | `label`, `unit`, `columns`, `rows` |
+| `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text`. It writes every character of the update as text, so a tag typed into an update is shown as the characters typed. |
+| `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
+| `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
 
 ## Hooks
 
@@ -287,7 +256,7 @@ The package waits for each hook, so a hook can query the database.
 | `statements` | `(quarter: Quarter) => FinancialStatements \| Promise<FinancialStatements>` | Returns the income statement, the balance sheet and the cash flow statement of a quarter from the app's books. With none passed, a page that shows a draft throws. |
 | `currentUserId` | `() => string \| null \| Promise<string \| null>` | Returns the id of the signed-in user. The package finds the holder whose `userId` is that id. |
 | `users` | `() => HolderUser[] \| Promise<HolderUser[]>` | Returns the users the cap table page offers to link a holder to, each as `{ id, name }`. With none passed, the page offers no user. |
-| `onPublished` | `(data: ReportPublishedData) => unknown` | Called when a report is published, inside the database transaction that publishes it, with what the email about the report says. The app sends the email (see "Emails"). A throw leaves the report a draft. |
+| `onPublished` | `(data: ReportPublishedData) => unknown` | Called when a report is published, inside the database transaction that publishes it, with what the email about the report says. The package sends no email: the app sends it from this hook, with `email()` of `@elements/app` or with `@elements/email`, as "Emails" shows. A throw leaves the report a draft. |
 
 `ReportNumbers`:
 
@@ -316,51 +285,6 @@ The package waits for each hook, so a hook can query the database.
 - The reports page and the preview of a draft show the sentences, and
   `publishReport` throws a `ValidationError` with them, so the report stays
   a draft.
-
-## Permissions
-
-| `InvestorReportsAction` | Guards |
-|---|---|
-| `Manage` | The `load` of the reports page and of the cap table page, `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding`. Seeing a draft on the report page. Seeing every holder when `capTableVisibility` is `ownOnly`. |
-| `Read` | The `load` of the report page and of the investor home. |
-
-## Exports
-
-| Function | What it does |
-|---|---|
-| `pageReports(page?, status?, pageSize?)` | One page of the reports, the newest quarter first: `{ reports, total, page, pageSize }`. With `ReportStatus.Published`, the reports an investor reads. A page holds `PAGE_SIZE` (25) rows unless `pageSize` says otherwise. |
-| `newestDraft()` | The draft of the newest quarter that has one, or undefined. |
-| `findReport(id)`, `findReportOfQuarter(quarter)` | The report with an id, or of a quarter, or undefined. |
-| `draftReport(quarter)` | Starts the report of a quarter as a draft. A quarter that has a report returns that report. |
-| `saveUpdate(id, text)` | Saves the written update of a draft. A published report is refused. |
-| `publishReport(id, publishedAt?)` | Checks that the statements tie, stores the snapshot, marks the report published and calls `onPublished`, in one database transaction. |
-| `reportPublishedData(report)` | What the email about a published report says. A draft is refused. |
-| `liveSnapshot(quarter)` | The numbers and statements from the hooks and the cap table as they are now. |
-| `reportContent(report)` | The snapshot of a published report, or `liveSnapshot` for a draft. |
-| `statementProblems(statements)` | The sentences for what does not tie. |
-| `listShareClasses()`, `listHolders()`, `listHoldings()` | The rows of the cap table's three tables. |
-| `pageHoldings(page?, pageSize?)` | One page of the holdings, the oldest issue first, each with `holderName` and `shareClassName`: `{ holdings, total, page, pageSize }`. |
-| `addShareClass(input)`, `addHolder(input)` | Add a share class or a holder. A name that is taken is refused. |
-| `saveHolding(input)` | Adds a holding, or with an `id` changes that holding. |
-| `deleteHolding(id)` | Deletes a holding. |
-| `currentCapTable()` | The cap table as the holdings stand now: the classes in their order with the shares issued in each, the holders with their shares in each class, and the total. A percentage is the shares as a fraction of every share of every class, the option pool's shares included. |
-| `capTableOf(classes, holders, holdings)` | The cap table of the rows passed to it. |
-| `ownHoldingsOf(capTable, userId)` | What the holder linked to a user holds, one row for each class. |
-| `withoutUserIds(capTable)` | The cap table with every `userId` set to null. No page sends a holder's `userId` to a browser. |
-| `currentReader()`, `rowFor(report, reader)`, `capTableFor(capTable, reader)` | A report as a page shows it to one reader. |
-| `blocksOf(text)`, `spansOf(text)` | The blocks and spans of an update's Markdown: headings (`#`, `##`, `###`), paragraphs, bullet lists, numbered lists, `**bold**`, `*italic*`, `` `code` `` and links. A link is kept only when its address starts with `https://`, `http://` or `mailto:`. |
-| `microsOf(price)`, `priceOf(micros)` | A typed share price in millionths, and back. `microsOf("0.0001")` is `100`. |
-| `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding` | The rpc functions the pages call. Each calls `authorize(Manage)` first. |
-| `pageQuery(page, edit?)` | The link to one page of a list, a query such as `?page=2`, exported from `./models`. |
-| `quarterOf`, `quarterBefore`, `quarterYearBefore`, `monthsOfQuarter`, `firstDayOfQuarter`, `lastDayOfQuarter`, `quarterName`, `quartersToDraft` | Quarter arithmetic, exported from `./models`. |
-
-| Template import | Tag | Attributes |
-|---|---|---|
-| `@elements/investor-reports/templates/headline-numbers` | `<HeadlineNumbers>` | `numbers` |
-| `@elements/investor-reports/templates/statement-table` | `<StatementTable>` | `label`, `unit`, `columns`, `rows` |
-| `@elements/investor-reports/templates/update-text` | `<UpdateText>` | `text`. It writes every character of the update as text, so a tag typed into an update is shown as the characters typed. |
-| `@elements/investor-reports/templates/cap-table-view` | `<CapTableView>` | `capTable` |
-| `@elements/investor-reports/templates/own-holdings` | `<OwnHoldings>` | `holdings` |
 
 ## Pages
 
@@ -401,25 +325,130 @@ from the page's `index.ts`.
 - A statement writes an amount with two decimal places and no currency
   sign, and an amount below zero in parentheses: `(1,234.56)`.
 
+## Configuration
+
+`configure(opts?: InvestorReportsOptions, hooks?: InvestorReportsHooks): void`
+
+| Option | Type | Default | What it sets |
+|---|---|---|---|
+| `company` | `string` | `""` | The company's name, written at the top of a report. |
+| `capTableVisibility` | `"full"` or `"ownOnly"` | `"full"` | What a reader who cannot manage sees of the cap table. `full` shows every holder by name. `ownOnly` shows the reader's own holding and no other holder. `configure` throws for any other value. |
+
 ## Emails
 
-The package sends no email. It exports the body of the email about a
-published report, and the app sends it.
+The package sends no email. It exports `<ReportPublishedBody>`, the body of
+the email about a published report, and calls `onPublished` with a
+`ReportPublishedData`: `{ reportId, company, name, subject, publishedOn }`.
+`name` is the quarter, `"Q3 2026"`, and `subject` is
+`"<company> Q3 2026 Investor Report"`. Sending needs no email package. The
+app writes an `@email` template that holds the body, and a job that makes
+the link from `getAppUrl()`, its own route and `data.reportId` and calls
+`email()` of `@elements/app` for each investor's address. `INVESTORS` stands
+for the addresses the app reads from its own users.
 
-| Export | What it is |
+```ehtml app/emails/report-published/index.ehtml
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import { ReportPublishedBody } from "@elements/investor-reports/emails/published/template";
+
+/** @email */
+<html lang="en" (
+  data: ReportPublishedData,
+  url: string,
+)>
+  <body>
+    <ReportPublishedBody {data} {url} />
+  </body>
+</html>
+```
+
+```ts app/jobs/send-report-published.ts
+import { Job, email, getAppUrl } from "@elements/app";
+import type { ReportPublishedData } from "@elements/investor-reports/models";
+import ReportPublishedEmail from "#app/emails/report-published";
+
+const INVESTORS = ["ada@example.com"];
+
+export class SendReportPublishedJob extends Job<ReportPublishedData> {
+  run() {
+    const data = this.fields;
+    const url = `${getAppUrl()}/investors/reports/${data.reportId}`;
+
+    for (const to of INVESTORS) {
+      email({ to, subject: data.subject, body: new ReportPublishedEmail({ data, url }) });
+    }
+  }
+}
+```
+
+```ts setup/packages.ts
+  onPublished: (data) => {
+    new SendReportPublishedJob(data).schedule();
+  },
+```
+
+The hook schedules a job because the job is a row of the publishing
+transaction, so the email is sent only when the report is published.
+`email()` called in the hook itself sends before the transaction commits. In
+development the `config.jsoc` of a new app sets `email.live` to `false`, so
+Elements sends no email and writes each email, with its link, to the log of
+the job worker, which `elements logs -service job` prints.
+
+A real app sends it with `@elements/email`, which adds a layout, a record of
+each message and a suppression list. The saas scaffold does, in
+`apps/saas/app/jobs/send-report-published.ts`. `reportPublishedData(report)`
+returns the same data for an app that sends the email again.
+
+## Permissions
+
+| `InvestorReportsAction` | Guards |
 |---|---|
-| `@elements/investor-reports/emails/published/template` | `<ReportPublishedBody>`, with `data: ReportPublishedData` and `url: string`. It has no `<html>`: a heading, one sentence on what the report holds, and the link to the report. `url` is the full address an investor reads the report at, which the app builds from `getAppUrl()`, the path of its own route and `data.reportId`. |
-| `ReportPublishedData` | `{ reportId, company, name, subject, publishedOn }`. `name` is the quarter, `"Q3 2026"`. `subject` is `"<company> Q3 2026 Investor Report"`. |
-| `onPublished(data)` | Called with that data when a report is published. A job scheduled in the hook is a row of the publishing transaction, so the email is sent only when the report is published. `email()` called in the hook itself sends before the transaction commits. |
-| `reportPublishedData(report)` | The same data for a published report, for an app that sends the email again. |
+| `Manage` | The `load` of the reports page and of the cap table page, `startReport`, `saveReportUpdate`, `publishDraft`, `createShareClass`, `createHolder`, `saveCapTableHolding`, `removeHolding`. Seeing a draft on the report page. Seeing every holder when `capTableVisibility` is `ownOnly`. |
+| `Read` | The `load` of the report page and of the investor home. |
 
-The saas scaffold has the app's `@email` template in
-`apps/saas/app/emails/report-published/index.ehtml` and the job that sends
-it in `apps/saas/app/jobs/send-report-published.ts`.
+## Tables
+
+Schema `investorReports`. Every table also has `id`, `createdAt` and
+`updatedAt`.
+
+| Table | Columns |
+|---|---|
+| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (`reportStatus`, generated), `updateText`, `snapshot jsonb` |
+| `shareClasses` | `name`, `kind` (`shareClassKind`), `position` |
+| `holders` | `name`, `kind` (`holderKind`), `userId` |
+| `holdings` | `holderId`, `shareClassId`, `shares`, `issuedOn`, `pricePerShareMicros` |
+
+- One report a quarter: `(year, quarter)` is unique.
+- `status` is generated from `publishedAt`: `published` when the report has
+  the time it was published, `draft` when it has none.
+- `updateText` is the written update as Markdown, null until the founder
+  writes it.
+- `snapshot` holds a published report as of publication, in the form of
+  `ReportSnapshot`: a `version`, the statements, the cap table and the
+  headline numbers. A published report shows this copy and never the live
+  books or the live cap table. A check keeps `snapshot` set for a published
+  report and null for a draft.
+- A share class name and a holder name are each unique without regard to case.
+- `holders.userId` is the id of the app's user who signs in as that holder,
+  a UUID with no foreign key. One user is linked to at most one holder.
+- A holding is one issue of shares of one class to one holder. `shares` is a
+  `bigint` above zero. `holderId` and `shareClassId` are foreign keys with
+  `on delete restrict`.
+- `pricePerShareMicros` is the price of one share in millionths of one unit
+  of the currency, in a `bigint`. No percentage is stored.
+
+## Enums
+
+| Postgres type | TypeScript `enum` | Values |
+|---|---|---|
+| `investorReports.reportStatus` | `ReportStatus` | `draft`, `published` |
+| `investorReports.shareClassKind` | `ShareClassKind` | `common`, `preferred`, `optionPool` |
+| `investorReports.holderKind` | `HolderKind` | `founder`, `investor`, `employee`, `pool` |
 
 ## Tests
 
-| File | What it checks |
-|---|---|
-| `src/test.ts` | Quarter arithmetic, the statement rules, the cap table by hand calculation, the update's Markdown, each `authorize` answer for each page and rpc function, each hook that rejects, the constraints of each table, publishing and its snapshot, what an investor sees for each `capTableVisibility`, and that every link of a page comes from its `links`. |
-| `src/rollback.test.ts` | A throw from `onPublished` leaves the report a draft with no snapshot. |
+`src/test.ts` checks quarter arithmetic, the statement rules, the cap table
+by hand calculation, the update's Markdown, each `authorize` answer for each
+page and rpc function, the constraints of each table, publishing and its
+snapshot, what an investor sees for each `capTableVisibility`, and that
+every link of a page comes from its `links`. `src/rollback.test.ts` checks
+that a throw from `onPublished` leaves the report a draft with no snapshot.
