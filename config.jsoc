@@ -3,6 +3,9 @@
   description: "Quarterly investor reports and a cap table. A founder publishes each quarter's financial statements and a written update, and investors sign in to read the reports.",
   keywords: ["investor relations", "shareholders", "capitalization table", "equity", "ownership"],
   version: "0.1.0",
+  engines: {
+    elements: ">=0.39.0-0",
+  },
 
   package: {
     peerDependencies: {
