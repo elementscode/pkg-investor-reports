@@ -7,7 +7,11 @@ export enum InvestorReportsAction {
   Read,
 }
 
-/** The states of a report. The labels are those of the investorReports.reportStatus type. */
+/**
+ * The states of a report. The values are the ones the check constraint
+ * reportsStatusCheck allows in investorReports.reports.status, and a test
+ * compares the two lists.
+ */
 export enum ReportStatus {
   /** The founder is writing it. Its statements and cap table are read live and no investor sees it. */
   Draft = "draft",
@@ -16,7 +20,11 @@ export enum ReportStatus {
   Published = "published",
 }
 
-/** The kinds of share class. The labels are those of the investorReports.shareClassKind type. */
+/**
+ * The kinds of share class. The values are the ones the check constraint
+ * shareClassesKindCheck allows in investorReports.shareClasses.kind, and a
+ * test compares the two lists.
+ */
 export enum ShareClassKind {
   /** Ordinary shares, such as the founders hold. */
   Common = "common",
@@ -28,7 +36,11 @@ export enum ShareClassKind {
   OptionPool = "optionPool",
 }
 
-/** The kinds of holder. The labels are those of the investorReports.holderKind type. */
+/**
+ * The kinds of holder. The values are the ones the check constraint
+ * holdersKindCheck allows in investorReports.holders.kind, and a test
+ * compares the two lists.
+ */
 export enum HolderKind {
   Founder = "founder",
   Investor = "investor",

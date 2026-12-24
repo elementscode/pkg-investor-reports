@@ -345,18 +345,18 @@ Schema `investorReports`. Every table also has `id`, `createdAt` and
 
 | Table | Columns | Rules |
 |---|---|---|
-| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (`reportStatus`), `updateText`, `snapshot jsonb` | `(year, quarter)` is unique. `status` is generated from `publishedAt`. `updateText` is Markdown or null. `snapshot` is a `ReportSnapshot` (a `version`, the statements, the cap table, the numbers), set for a published report and null for a draft. A published report shows the snapshot, never the live books. |
-| `shareClasses` | `name`, `kind` (`shareClassKind`), `position` | `name` is unique without regard to case. |
-| `holders` | `name`, `kind` (`holderKind`), `userId` | `name` is unique without regard to case. `userId` is the app's user who signs in as that holder, a UUID with no foreign key, unique. |
+| `reports` | `year`, `quarter` (1 to 4), `publishedAt`, `status` (a `ReportStatus`), `updateText`, `snapshot jsonb` | `(year, quarter)` is unique. `status` is generated from `publishedAt`. `updateText` is Markdown or null. `snapshot` is a `ReportSnapshot` (a `version`, the statements, the cap table, the numbers), set for a published report and null for a draft. A published report shows the snapshot, never the live books. |
+| `shareClasses` | `name`, `kind` (a `ShareClassKind`), `position` | `name` is unique without regard to case. |
+| `holders` | `name`, `kind` (a `HolderKind`), `userId` | `name` is unique without regard to case. `userId` is the app's user who signs in as that holder, a UUID with no foreign key, unique. |
 | `holdings` | `holderId`, `shareClassId`, `shares`, `issuedOn`, `pricePerShareMicros` | One issue of shares of one class to one holder. `shares` is a `bigint` above zero. Both ids are foreign keys with `on delete restrict`. The price is in millionths of one unit of the currency. |
 
-## Enums
+## Values
 
-| Postgres type | TypeScript `enum` | Values |
+| Column | TypeScript enum | Values |
 |---|---|---|
-| `investorReports.reportStatus` | `ReportStatus` | `draft`, `published` |
-| `investorReports.shareClassKind` | `ShareClassKind` | `common`, `preferred`, `optionPool` |
-| `investorReports.holderKind` | `HolderKind` | `founder`, `investor`, `employee`, `pool` |
+| `reports.status` | `ReportStatus` | `draft`, `published` |
+| `shareClasses.kind` | `ShareClassKind` | `common`, `preferred`, `optionPool` |
+| `holders.kind` | `HolderKind` | `founder`, `investor`, `employee`, `pool` |
 
 ## Tests
 

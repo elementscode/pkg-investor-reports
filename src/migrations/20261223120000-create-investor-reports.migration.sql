@@ -9,36 +9,6 @@
 
 create schema if not exists investorReports;
 
--- draft: the founder is writing it, its statements and cap table are read
--- live, and no investor sees it. published: investors read it, and it no
--- longer changes.
-do $$
-begin
-  create type investorReports.reportStatus as enum ('draft', 'published');
-exception
-  when duplicate_object then null;
-end;
-$$;
-
--- common: ordinary shares. preferred: shares sold to investors in a round.
--- optionPool: shares set aside for employee options.
-do $$
-begin
-  create type investorReports.shareClassKind as enum ('common', 'preferred', 'optionPool');
-exception
-  when duplicate_object then null;
-end;
-$$;
-
--- pool is the holder of option pool shares that no person has been granted.
-do $$
-begin
-  create type investorReports.holderKind as enum ('founder', 'investor', 'employee', 'pool');
-exception
-  when duplicate_object then null;
-end;
-$$;
-
 create or replace function investorReports.touchUpdatedAt()
 returns trigger
 language plpgsql
@@ -62,13 +32,18 @@ create table if not exists investorReports.reports (
   publishedAt timestamptz,
 
   -- A report is published once it has the time it was published. The
-  -- status is worked out from that time and is never written.
-  status investorReports.reportStatus not null generated always as (
+  -- status is worked out from that time and is never written. draft: the
+  -- founder is writing it, its statements and cap table are read live, and
+  -- no investor sees it. published: investors read it, and it no longer
+  -- changes. The list is the values of ReportStatus in src/models.ts.
+  status text not null generated always as (
     case
-      when publishedAt is null then 'draft'::investorReports.reportStatus
-      else 'published'::investorReports.reportStatus
+      when publishedAt is null then 'draft'
+      else 'published'
     end
-  ) stored,
+  ) stored constraint reportsStatusCheck check (
+    status in ('draft', 'published')
+  ),
 
   -- The update the founder wrote, as Markdown. Null when it is not written.
   updateText text,
@@ -103,7 +78,13 @@ create table if not exists investorReports.shareClasses (
   updatedAt timestamptz not null default now(),
 
   name text not null,
-  kind investorReports.shareClassKind not null,
+
+  -- common: ordinary shares. preferred: shares sold to investors in a
+  -- round. optionPool: shares set aside for employee options. The list is
+  -- the values of ShareClassKind in src/models.ts.
+  kind text not null constraint shareClassesKindCheck check (
+    kind in ('common', 'preferred', 'optionPool')
+  ),
 
   -- The order of the classes on the cap table, the lowest first.
   position integer not null default 0,
@@ -129,7 +110,12 @@ create table if not exists investorReports.holders (
   updatedAt timestamptz not null default now(),
 
   name text not null,
-  kind investorReports.holderKind not null,
+
+  -- pool is the holder of option pool shares that no person has been
+  -- granted. The list is the values of HolderKind in src/models.ts.
+  kind text not null constraint holdersKindCheck check (
+    kind in ('founder', 'investor', 'employee', 'pool')
+  ),
 
   -- The app's user who signs in as this holder, such as a partner at a
   -- fund. Null for a holder nobody signs in as.

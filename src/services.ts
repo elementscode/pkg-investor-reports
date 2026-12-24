@@ -115,8 +115,8 @@ export function pageReports(
   const counted = db.query<{ total: number }>`
     select count(*)::int as total
     from investorReports.reports
-    where (${status}::investorReports.reportStatus is null
-      or status = ${status}::investorReports.reportStatus)
+    where (${status}::text is null
+      or status = ${status})
   `.firstOrThrow();
 
   const read = pageWithin(page, counted.total, pageSize);
@@ -124,8 +124,8 @@ export function pageReports(
   const reports = db.query<Report>`
     select ${REPORT}
     from investorReports.reports
-    where (${status}::investorReports.reportStatus is null
-      or status = ${status}::investorReports.reportStatus)
+    where (${status}::text is null
+      or status = ${status})
     order by
       year desc,
       quarter desc
@@ -146,7 +146,7 @@ export function newestDraft(): Report | undefined {
   return db.query<Report>`
     select ${REPORT}
     from investorReports.reports
-    where status = ${ReportStatus.Draft}::investorReports.reportStatus
+    where status = ${ReportStatus.Draft}
     order by
       year desc,
       quarter desc
@@ -256,7 +256,7 @@ export function saveUpdate(id: string, text: string | null): Report {
     update investorReports.reports
     set updateText = ${trimmed === "" ? null : trimmed}
     where id = ${id}
-      and status = ${ReportStatus.Draft}::investorReports.reportStatus
+      and status = ${ReportStatus.Draft}
     returning ${REPORT}
   `.first();
 
@@ -329,7 +329,7 @@ export async function publishReport(id: string, publishedAt: Date = new Date()):
         publishedAt = ${publishedAt},
         snapshot = ${JSON.stringify(snapshot)}::jsonb
       where id = ${id}
-        and status = ${ReportStatus.Draft}::investorReports.reportStatus
+        and status = ${ReportStatus.Draft}
       returning ${REPORT}
     `.first();
 
@@ -501,7 +501,7 @@ export function addShareClass(input: NewShareClass): ShareClass {
     )
     select
       ${name},
-      ${input.kind}::investorReports.shareClassKind,
+      ${input.kind}::text,
       (
         select coalesce(max(position), 0) + 1
         from investorReports.shareClasses
@@ -548,7 +548,7 @@ export function addHolder(input: NewHolder): Holder {
       userId
     ) values (
       ${name},
-      ${input.kind}::investorReports.holderKind,
+      ${input.kind},
       ${userId}::uuid
     )
     on conflict do nothing

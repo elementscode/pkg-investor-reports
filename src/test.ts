@@ -866,7 +866,7 @@ test("investor-reports", () => {
       db.query`
         update investorReports.reports
         set
-          status = ${ReportStatus.Published}::investorReports.reportStatus,
+          status = ${ReportStatus.Published},
           publishedAt = now()
         where id = ${report.id}
       `;
