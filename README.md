@@ -98,7 +98,7 @@ The report page is the same two files under `app/pages/reports/report`, with
 id of a report is a UUID, and `load` reads it from the `:id` segment. The
 other two pages:
 
-- `app.route("/cap-table", capTable)`: `<CapTable>` from `pages/cap-table`,
+- `app.route("/captable", capTable)`: `<CapTable>` from `pages/cap-table`,
   with `links={{ reports: "/reports" }}`. Its address replaces
   `capTable: null` on the reports page.
 - `app.route("/investors", investorHome)`: `<InvestorHome>` from

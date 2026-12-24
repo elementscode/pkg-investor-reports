@@ -1,4 +1,5 @@
 import "./style.css";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
 import type { StatementRow } from "../../statement-rows";
 
 /* The heading of a figure column with its position, so two columns with one heading are two columns. */
@@ -6,12 +7,40 @@ function numbered(columns: string[]): { id: number; label: string }[] {
   return columns.map((label, id) => ({ id, label }));
 }
 
+/* How wide a character of a figure is at most, as a part of the size of
+   the type: a digit of a heavy total in the widest of the themes' faces. */
+const FIGURE_CHARACTER = 0.6;
+
+/* Every column of figures is as wide as the longest figure or column
+   heading in the table, with one character to spare. The width is in ems,
+   so it follows the size of the table's own type. */
+function figureWidth(columns: string[], rows: StatementRow[]): string {
+  let longest = 0;
+
+  for (const column of columns) {
+    longest = Math.max(longest, column.length);
+  }
+
+  for (const row of rows) {
+    for (const figure of row.figures) {
+      longest = Math.max(longest, figure.text.length);
+    }
+  }
+
+  const width = `--investor-reports-statement-figure: ${((longest + 1) * FIGURE_CHARACTER).toFixed(1)}em`;
+
+  /* The stylesheet gives the captions the width the columns of figures leave. */
+  return `${width}; --investor-reports-statement-columns: ${columns.length}`;
+}
+
 /**
  * One financial statement as a table: a caption for each row and one
- * column of figures for each period. `rows` comes from incomeRows,
- * balanceRows or cashFlowRows. `label` names the table for a screen
- * reader, `unit` is written over the captions, such as "USD", and
- * `columns` are the headings of the figure columns.
+ * column of figures for each period, the newest first. `rows` comes from
+ * incomeRows, balanceRows or cashFlowRows. `label` names the table for a
+ * screen reader, `unit` is written over the captions, such as "USD", and
+ * `columns` are the headings of the figure columns. On a screen narrower
+ * than the table the captions stay in view while the figures scroll under
+ * them.
  */
 <StatementTable (
   label: string,
@@ -19,20 +48,22 @@ function numbered(columns: string[]): { id: number; label: string }[] {
   columns: string[],
   rows: StatementRow[],
 )>
-  <div class="investor-reports-statement-scroll">
-    <table class="investor-reports-statement" aria-label={label}>
+  <Table {label} class="investor-reports-statement" style={figureWidth(columns, rows)}>
+    <table>
       <thead>
         <tr>
-          <th scope="col" class="investor-reports-statement-unit">{unit}</th>
-          <th e:for={column of numbered(columns)} scope="col" class="investor-reports-statement-figure">{column.label}</th>
+          <TableHead class="investor-reports-statement-label">{unit}</TableHead>
+          <TableHead e:for={column of numbered(columns)} align="end">{column.label}</TableHead>
         </tr>
       </thead>
       <tbody>
         <tr e:for={row of rows} class={`investor-reports-statement-row is-${row.kind}`}>
-          <th scope="row">{row.label}</th>
-          <td e:for={figure of row.figures} class="investor-reports-statement-figure">{figure.text}</td>
+          <TableHead scope="row" wrap class="investor-reports-statement-label">
+            <span class="investor-reports-statement-name">{row.label}</span>
+          </TableHead>
+          <TableCell e:for={figure of row.figures} align="end">{figure.text}</TableCell>
         </tr>
       </tbody>
     </table>
-  </div>
+  </Table>
 </StatementTable>
