@@ -215,7 +215,7 @@ function canAddHolding(data: CapTableData): boolean {
       description="A holding needs a holder and a share class. Add them below first."
     />
 
-    <form e:else onsubmit={() => saveHolding(data, state, state.holding)}>
+    <form e:else class="investor-reports-cap-table-add" onsubmit={() => saveHolding(data, state, state.holding)}>
       <FormSection title="Add a Holding">
         <FormRow>
           <Field label="Holder">
@@ -228,8 +228,6 @@ function canAddHolding(data: CapTableData): boolean {
               <option e:for={each of data.classes} value={each.id}>{each.name}</option>
             </NativeSelect>
           </Field>
-        </FormRow>
-        <FormRow>
           <Field label="Shares">
             <Input value={state.holding.shares} inputmode="numeric" required />
           </Field>
@@ -244,7 +242,7 @@ function canAddHolding(data: CapTableData): boolean {
       </FormSection>
     </form>
 
-    <form onsubmit={() => addHolder(data, state)}>
+    <form class="investor-reports-cap-table-add" onsubmit={() => addHolder(data, state)}>
       <FormSection title="Add a Holder">
         <FormRow>
           <Field label="Name">
@@ -258,18 +256,18 @@ function canAddHolding(data: CapTableData): boolean {
               <option value={HolderKind.Pool}>Option pool</option>
             </NativeSelect>
           </Field>
+          <Field e:if={data.users.length > 0} label="Signs in as">
+            <NativeSelect value={state.holder.userId}>
+              <option value="">Nobody</option>
+              <option e:for={user of data.users} value={user.id}>{user.name}</option>
+            </NativeSelect>
+          </Field>
         </FormRow>
-        <Field e:if={data.users.length > 0} label="Signs in as">
-          <NativeSelect value={state.holder.userId}>
-            <option value="">Nobody</option>
-            <option e:for={user of data.users} value={user.id}>{user.name}</option>
-          </NativeSelect>
-        </Field>
         <Button slot="footer" type="submit" variant="primary">Add holder</Button>
       </FormSection>
     </form>
 
-    <form onsubmit={() => addShareClass(data, state)}>
+    <form class="investor-reports-cap-table-add" onsubmit={() => addShareClass(data, state)}>
       <FormSection title="Add a Share Class">
         <FormRow>
           <Field label="Name">

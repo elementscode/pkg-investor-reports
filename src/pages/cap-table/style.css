@@ -24,4 +24,11 @@
     justify-content: flex-end;
     gap: var(--space-2);
   }
+
+  /* The fields of each form under the table are one row as wide as the
+     table. The class is written twice so this rule holds whichever of the
+     two stylesheets the browser reads last. */
+  .investor-reports-cap-table-add.investor-reports-cap-table-add :is(.form-section, .form-footer) {
+    --form-section-fields: 100%;
+  }
 }

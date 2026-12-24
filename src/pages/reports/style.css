@@ -8,6 +8,12 @@
   .investor-reports-editor {
     display: grid;
     gap: var(--space-5);
+  }
+
+  /* The width is set on the form section, which sets its own, and the
+     class is written twice so this rule holds whichever of the two
+     stylesheets the browser reads last. */
+  .investor-reports-editor.investor-reports-editor .form-section {
     --form-section-fields: 44rem;
   }
 
