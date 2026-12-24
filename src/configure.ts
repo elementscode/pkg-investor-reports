@@ -1,4 +1,4 @@
-import { ForbiddenError, session } from "@elements/app";
+import { AuthError, ForbiddenError, session } from "@elements/app";
 import {
   CapTableVisibility,
   FinancialStatements,
@@ -139,8 +139,9 @@ const PUBLIC_ACTIONS: readonly InvestorReportsAction[] = [];
  * for the action. The package decides: a hook that returns false or
  * nothing refuses, and so does no hook. The hook's answer is waited for,
  * so a hook that reads the user's roles from the database refuses before
- * anything is loaded or written. With nobody signed in it is a
- * ForbiddenError before the hook is called. An error the hook throws is
+ * anything is loaded or written. With nobody signed in it is an AuthError
+ * before the hook is called, the error that sends a person to sign in. An
+ * error the hook throws is
  * passed on unchanged. The build sends each call to authorizeAsync and
  * awaits it.
  *
@@ -154,9 +155,11 @@ export function authorize(action: InvestorReportsAction): void {
 /** @server */
 export async function authorizeAsync(action: InvestorReportsAction): Promise<void> {
   // The hook never decides for nobody: a hook that allows everything
-  // still opens nothing to a person who is not signed in.
+  // still opens nothing to a person who is not signed in. Nobody is
+  // AuthError, which an app turns into its sign-in page. ForbiddenError is
+  // for a signed-in user who may not.
   if (!session.isLoggedIn() && !PUBLIC_ACTIONS.includes(action)) {
-    throw new ForbiddenError();
+    throw new AuthError();
   }
 
   if (!hooks.authorize) {

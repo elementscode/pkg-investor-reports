@@ -1,4 +1,4 @@
-import { ForbiddenError, Request, Response, db, session, test, equal } from "@elements/app";
+import { AuthError, Request, Response, db, session, test, equal } from "@elements/app";
 import { capTableOf, ownHoldingsOf } from "./cap-table";
 import { InvestorReportsHooks, InvestorReportsOptions, configure as configurePackage } from "./configure";
 import { ReportPublishedBody } from "./emails/published/template";
@@ -661,8 +661,8 @@ test("investor-reports", () => {
         thrown = error;
       }
 
-      equal(thrown instanceof ForbiddenError, true, `${name} threw ${thrown}`);
-      equal((thrown as Error).message, "", `${name} refuses with a bare ForbiddenError`);
+      equal(thrown instanceof AuthError, true, `${name} threw ${thrown}`);
+      equal((thrown as Error & { statusCode?: number }).statusCode, 401, `${name} is a 401`);
     }
 
     equal(asked, 0);
