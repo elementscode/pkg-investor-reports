@@ -1,4 +1,5 @@
 import "./style.css";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { count, sharePercent } from "../../format";
 import { CapTable, CapTableHolder, HolderKind } from "../../models";
 
@@ -17,46 +18,52 @@ function cells(holder: CapTableHolder): { id: number; text: string }[] {
 /**
  * The cap table: one row for each holder with their shares in each class,
  * their total and their fully diluted percentage, then a row of totals.
- * `capTable` is currentCapTable(), or the cap table of a report.
+ * On a screen narrower than the table the holders stay in view while the
+ * classes scroll under them. `capTable` is currentCapTable(), or the cap
+ * table of a report.
  */
 <CapTableView (
   capTable: CapTable,
 )>
-  <div class="investor-reports-statement-scroll">
-    <table class="investor-reports-cap-table" aria-label="Cap table">
+  <Table label="Cap table" class="investor-reports-cap-table">
+    <table>
       <thead>
         <tr>
-          <th scope="col">Holder</th>
-          <th e:for={each of capTable.classes} scope="col" class="investor-reports-cap-table-figure">{each.name}</th>
-          <th scope="col" class="investor-reports-cap-table-figure">Total shares</th>
-          <th scope="col" class="investor-reports-cap-table-figure">Fully diluted</th>
+          <TableHead class="investor-reports-cap-table-holder">Holder</TableHead>
+          <TableHead e:for={each of capTable.classes} align="end" wrap>{each.name}</TableHead>
+          <TableHead align="end">Total shares</TableHead>
+          <TableHead align="end">Fully diluted</TableHead>
         </tr>
       </thead>
       <tbody>
         <tr e:for={holder of capTable.holders}>
-          <th scope="row">
-            {holder.name}
-            <span class="investor-reports-cap-table-kind">{HOLDER_KIND[holder.kind]}</span>
-          </th>
-          <td e:for={cell of cells(holder)} class="investor-reports-cap-table-figure">{cell.text}</td>
-          <td class="investor-reports-cap-table-figure">{count(holder.shares)}</td>
-          <td class="investor-reports-cap-table-figure">{sharePercent(holder.percent)}</td>
+          <TableHead scope="row" wrap class="investor-reports-cap-table-holder">
+            <span class="investor-reports-cap-table-name">
+              {holder.name}
+              <span class="investor-reports-cap-table-kind">{HOLDER_KIND[holder.kind]}</span>
+            </span>
+          </TableHead>
+          <TableCell e:for={cell of cells(holder)} align="end">{cell.text}</TableCell>
+          <TableCell align="end">{count(holder.shares)}</TableCell>
+          <TableCell align="end">{sharePercent(holder.percent)}</TableCell>
         </tr>
       </tbody>
       <tfoot>
         <tr class="is-total">
-          <th scope="row">Total</th>
-          <td e:for={each of capTable.classes} class="investor-reports-cap-table-figure">{count(each.shares)}</td>
-          <td class="investor-reports-cap-table-figure">{count(capTable.totalShares)}</td>
-          <td class="investor-reports-cap-table-figure">{sharePercent(capTable.totalShares === 0 ? 0 : 1)}</td>
+          <TableHead scope="row" class="investor-reports-cap-table-holder">Total</TableHead>
+          <TableCell e:for={each of capTable.classes} align="end">{count(each.shares)}</TableCell>
+          <TableCell align="end">{count(capTable.totalShares)}</TableCell>
+          <TableCell align="end">{sharePercent(capTable.totalShares === 0 ? 0 : 1)}</TableCell>
         </tr>
         <tr class="is-share">
-          <th scope="row">Share of all shares</th>
-          <td e:for={each of capTable.classes} class="investor-reports-cap-table-figure">{sharePercent(each.percent)}</td>
-          <td class="investor-reports-cap-table-figure"></td>
-          <td class="investor-reports-cap-table-figure"></td>
+          <TableHead scope="row" wrap class="investor-reports-cap-table-holder">
+            <span class="investor-reports-cap-table-name">Share of all shares</span>
+          </TableHead>
+          <TableCell e:for={each of capTable.classes} align="end">{sharePercent(each.percent)}</TableCell>
+          <TableCell></TableCell>
+          <TableCell></TableCell>
         </tr>
       </tfoot>
     </table>
-  </div>
+  </Table>
 </CapTableView>
