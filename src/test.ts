@@ -1410,6 +1410,55 @@ test("investor-reports", () => {
     equal(loadReport(requestFor(published.id), RES).report.capTable?.holders.length, 5);
   });
 
+  test("with no capTableVisibility, an investor sees their own holding and no other holder", async () => {
+    setUp();
+    seedCapTable();
+
+    const published = await publishReport(draftReport(Q1).id);
+
+    for (const options of [undefined, {}, { company: "Northwind" }]) {
+      configure(options, openHooks({ authorize: refusing(InvestorReportsAction.Manage), currentUserId: () => PARTNER }));
+
+      const data = loadReport(requestFor(published.id), RES);
+
+      equal(data.report.capTable, null);
+      equal(data.report.ownHoldings.map((holding) => holding.holder), ["Fern Fund"]);
+      equal(JSON.stringify(data).includes("Ada Founder"), false);
+    }
+  });
+
+  test("the investor's home gives today's numbers to a reader who manages and to no other reader", async () => {
+    let read = 0;
+
+    const numbers = (quarter: Quarter) => {
+      read++;
+
+      return growingNumbers(quarter);
+    };
+
+    setUp({ numbers });
+    await publishReport(draftReport(Q1).id);
+
+    // Publishing read the books once. The founder's home reads them again, for today.
+    const founder = loadInvestorHome(NO_PARAMS, RES);
+
+    equal(founder.today?.cashCents, 72000000);
+    equal(read, 2);
+    equal(new InvestorHomePage({ data: founder, links: HOME_LINKS }).toHtml().includes("Today, "), true);
+
+    configure({}, openHooks({ numbers, authorize: refusing(InvestorReportsAction.Manage) }));
+
+    const investor = loadInvestorHome(NO_PARAMS, RES);
+    const page = new InvestorHomePage({ data: investor, links: HOME_LINKS }).toHtml();
+
+    equal(investor.today, null);
+    equal(read, 2);
+    equal(investor.reports.length, 1);
+    equal(page.includes("Today, "), false);
+    equal(page.includes("today's numbers"), false);
+    equal(page.includes("Q1 2026"), true);
+  });
+
   test("the investor's home never carries another holder, whatever the visibility", async () => {
     setUp({ currentUserId: () => PARTNER });
     seedCapTable();
@@ -1477,7 +1526,7 @@ test("investor-reports", () => {
     const data = loadInvestorHome(NO_PARAMS, RES);
 
     equal(data.reports.map((report) => report.id), [published.id]);
-    equal(data.today.cashCents, 72000000);
+    equal(data.today?.cashCents, 72000000);
 
     const page = new InvestorHomePage({ data, links: HOME_LINKS }).toHtml();
 

@@ -1,9 +1,9 @@
 /** What a person can do with the investor reports. The app's authorize hook is given one. */
 export enum InvestorReportsAction {
-  /** Draft a report, write its update and publish it, and keep the cap table. The founder's side. */
+  /** Draft a report, write its update and publish it, keep the cap table, and see today's numbers. The founder's side. */
   Manage,
 
-  /** Read the published reports, today's numbers and the reader's own holding. An investor, and the founder. */
+  /** Read every published report and the reader's own holding. An investor, and the founder. */
   Read,
 }
 

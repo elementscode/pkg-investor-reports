@@ -292,7 +292,7 @@ Each page's `index.ts` exports `load` (default), the data type and the
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `company` | `string` | `""` | The company's name, written at the top of a report. |
-| `capTableVisibility` | `"full"` or `"ownOnly"` | `"full"` | `full` shows every holder by name to a reader without `Manage`. `ownOnly` shows the reader's own holding, and `load` returns `capTable: null`. `configure` throws for any other value. |
+| `capTableVisibility` | `"ownOnly"` or `"full"` | `"ownOnly"` | `ownOnly` shows a reader without `Manage` their own holding, and `load` returns `capTable: null`. `full` shows that reader every holder by name. `configure` throws for any other value. |
 
 ## Emails
 
@@ -351,8 +351,14 @@ transaction, so the email is sent only when the report is published.
 
 | `InvestorReportsAction` | Allows |
 |---|---|
-| `Manage` | The reports page, the cap table page and every `@rpc` function. Seeing a draft on the report page. Seeing every holder when `capTableVisibility` is `ownOnly`. |
+| `Manage` | The reports page, the cap table page and every `@rpc` function. Seeing a draft on the report page. Seeing every holder when `capTableVisibility` is `ownOnly`. Seeing today's numbers on the investor home. |
 | `Read` | The report page and the investor home. |
+
+A reader with `Read` sees every published report: its numbers, its
+statements and its written update. A report is published to all the app's
+investors, so an app gives `Read` to the people who may read all of them.
+The same reader sees their own holding, and the holders `capTableVisibility`
+allows. Both actions need a signed-in user.
 
 ## Tables
 

@@ -17,9 +17,9 @@ export interface InvestorReportsOptions {
   company?: string;
 
   /**
-   * How much of the cap table a reader who cannot manage sees: "full" for
-   * every holder by name, or "ownOnly" for the reader's own holding and no
-   * other holder. A value of CapTableVisibility. "full" when left out.
+   * How much of the cap table a reader who cannot manage sees: "ownOnly"
+   * for the reader's own holding and no other holder, or "full" for every
+   * holder by name. A value of CapTableVisibility. "ownOnly" when left out.
    */
   capTableVisibility?: string;
 }
@@ -82,7 +82,7 @@ export interface InvestorReportsHooks {
 
 const DEFAULTS: InvestorReportsSettings = {
   company: "",
-  capTableVisibility: CapTableVisibility.Full,
+  capTableVisibility: CapTableVisibility.OwnOnly,
 };
 
 let options: InvestorReportsSettings = DEFAULTS;
@@ -93,11 +93,11 @@ let hooks: InvestorReportsHooks = {};
 function visibilityOf(value: string | undefined): CapTableVisibility {
   switch (value) {
     case undefined:
-    case CapTableVisibility.Full:
-      return CapTableVisibility.Full;
-
     case CapTableVisibility.OwnOnly:
       return CapTableVisibility.OwnOnly;
+
+    case CapTableVisibility.Full:
+      return CapTableVisibility.Full;
 
     default:
       throw new Error(

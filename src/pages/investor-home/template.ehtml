@@ -19,7 +19,7 @@ function listed(
 /**
  * The whole content of the investor's home page: one page of the
  * published reports, the newest first, the reader's own holding, and
- * today's numbers. data is what the page's load function returns. links
+ * today's numbers when data.today is not null. data is what the page's load function returns. links
  * gives the address of one report's page in the app.
  */
 <InvestorHome (
@@ -30,7 +30,9 @@ function listed(
     <PageHeader
       label={data.company}
       title={data.title}
-      description="Each quarter's report, your holding, and today's numbers."
+      description={data.today === null
+        ? "Each quarter's report and your holding."
+        : "Each quarter's report, your holding, and today's numbers."}
     />
 
     <TableFrame
@@ -77,7 +79,7 @@ function listed(
       <OwnHoldings holdings={data.ownHoldings} />
     </section>
 
-    <section class="stack is-md">
+    <section e:if={data.today !== null} class="stack is-md">
       <h2>{`Today, ${dayName(data.today.asOf)}`}</h2>
       <HeadlineNumbers numbers={data.today} />
     </section>
