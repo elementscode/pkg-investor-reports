@@ -3,9 +3,10 @@
 Quarterly reports for a company's investors, and the cap table. A report has
 the financial statements of the quarter, the cap table and one written
 update. The founder drafts and publishes it, and an investor signs in and
-reads the published reports. The package imports no other catalog package:
-the app passes one function that returns the statements from its books and
-one that returns the headline numbers.
+reads the published reports. The app passes one function that returns the
+statements from its books and one that returns the headline numbers.
+
+Its page: https://elements.dev/packages/@elements/investor-reports
 
 ## Integration
 
@@ -279,7 +280,7 @@ Each page's `index.ts` exports `load` (default), the data type and the
 
 ## Emails
 
-The package sends no email. `onPublished` is given a `ReportPublishedData`:
+The app sends the email. `onPublished` is given a `ReportPublishedData`:
 `{ reportId, company, name, subject, publishedOn }`, with `name` such as
 `"Q3 2026"` and `subject` `"<company> Q3 2026 Investor Report"`. The app
 writes an `@email` template around `<ReportPublishedBody>` and a job that
