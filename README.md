@@ -1,3 +1,5 @@
+![A quarterly investor report: cash, runway, monthly recurring revenue and paying customers, the founder's highlights, lowlights and asks, and the income statement.](.github/investor-reports.png)
+
 # @elements/investor-reports
 
 Quarterly reports for a company's investors, and the cap table. A report has
@@ -6,7 +8,13 @@ update. The founder drafts and publishes it, and an investor signs in and
 reads the published reports. The app passes one function that returns the
 statements from its books and one that returns the headline numbers.
 
-Its page: https://elements.dev/packages/@elements/investor-reports
+Install [Elements](https://elements.dev), then add this package to your app:
+
+```bash Terminal
+elements install @elements/investor-reports
+```
+
+Or tell your agent to add `@elements/investor-reports` to your app.
 
 ## Integration
 
